@@ -1,0 +1,197 @@
+{
+ "exit": 0,
+ "label": "reference",
+ "target": "solution/reference",
+ "modeRequested": "auto",
+ "modeEffective": "full",
+ "newModuleAvailable": true,
+ "channels": [
+  "dashboard:summary",
+  "pets:list",
+  "pets:create",
+  "pets:update",
+  "pets:delete",
+  "cages:list",
+  "cages:create",
+  "cages:update",
+  "cages:delete",
+  "orders:list",
+  "orders:create",
+  "orders:cancel",
+  "cages:setCleaning",
+  "orders:checkIn",
+  "orders:previewSettlement",
+  "orders:settle",
+  "orders:importCsv",
+  "care:list",
+  "care:upsert",
+  "care:delete",
+  "board:occupancy",
+  "reminders:list",
+  "reports:monthly",
+  "reports:monthlyCsv"
+ ],
+ "startedAt": "2026-12-28T02:53:15.049Z",
+ "finishedAt": "2026-12-28T02:53:17.454Z",
+ "secs": "2.6",
+ "versions": {
+  "appName": "宠物寄养店台账",
+  "appVersion": "1.0.0",
+  "userData": "<temp>/userdata-reference",
+  "locale": "zh-CN",
+  "electron": "31.7.7",
+  "chrome": "126.0.6478.234",
+  "node": "20.18.0",
+  "v8": "12.6.228.30-electron.0",
+  "platform": "win32",
+  "arch": "x64",
+  "execPath": "<work>\\env\\vendor\\electron\\dist\\electron.exe",
+  "osVersion": "10.0.26100",
+  "hostOs": "Windows_NT 10.0.26100 (x64)",
+  "hostNode": "v22.23.2"
+ },
+ "userData": "<temp>/userdata-reference (isolated via --user-data-dir)",
+ "steps": [
+  {
+   "name": "render: 首屏中文标题 + 既有 4 视图导航",
+   "ok": true,
+   "ms": 36,
+   "value": {
+    "title": "宠物寄养店台账",
+    "views": [
+     "dashboard",
+     "pets",
+     "cages",
+     "orders",
+     "care",
+     "board",
+     "reports"
+    ]
+   }
+  },
+  {
+   "name": "pets: 表单新增宠物 → 列表出现 PET-0001",
+   "ok": true,
+   "ms": 115,
+   "value": {
+    "row": "PET-0001 豆豆 犬 柯基 8.5 王女士 13800000001 2026-04-02 删除"
+   }
+  },
+  {
+   "name": "cages: 表单新增笼位 → 列表出现 CAGE-001 A-01（88 元 → 8800 分）",
+   "ok": true,
+   "ms": 60,
+   "value": {
+    "row": "CAGE-001 A-01 标准间 8800 是 - 停用 删除"
+   }
+  },
+  {
+   "name": "orders: 新建寄养订单（2026-04-01 → 2026-04-09，8 晚）→ ORD-0001 reserved",
+   "ok": true,
+   "ms": 66,
+   "value": {
+    "row": "ORD-0001 豆豆 A-01 2026-04-01 2026-04-09 8 8800 已预订 办理入住 取消"
+   }
+  },
+  {
+   "name": "full: 办理入住 → 订单行 checked_in（出现结算预览/离店结算按钮）",
+   "ok": true,
+   "ms": 26,
+   "value": {
+    "preview": true,
+    "settle": true
+   }
+  },
+  {
+   "name": "full: 每日照护打卡（2026-04-01 / 小张 / 早餐+清洁）→ CARE-0001",
+   "ok": true,
+   "ms": 97,
+   "value": {
+    "row": "CARE-0001 ORD-0001 2026-04-01 小张 早·· 否 是 否 - 正常 精神好 删除"
+   }
+  },
+  {
+   "name": "full: 占用看板（2026-04-01）→ A-01 occupied，计数/占用率显示",
+   "ok": true,
+   "ms": 32,
+   "value": {
+    "summary": "占用 1 清洁中 0 空闲 0 启用笼位 1 占用率(%) 100"
+   }
+  },
+  {
+   "name": "full: 结算预览 → 文本小票（INV-20260409-001 / 合计应付 ¥633.60）",
+   "ok": true,
+   "ms": 59,
+   "value": {
+    "invoice": "INV-20260409-001",
+    "total": "合计应付：633.60（发票号 INV-20260409-001）"
+   }
+  },
+  {
+   "name": "full: 离店结算 → 订单行 checked_out（锁单）",
+   "ok": true,
+   "ms": 25,
+   "value": {
+    "status": "checked_out",
+    "buttons": 0,
+    "previewHidden": false
+   }
+  },
+  {
+   "name": "full: 月报表（2026-04）→ A-01 行（占 8 晚/30 天/26.7%）+ 导出 CSV",
+   "ok": true,
+   "ms": 68,
+   "value": {
+    "row": "A-01 标准间 8 30 26.7",
+    "csvLine": "A-01,标准间,8,30,26.7"
+   }
+  }
+ ],
+ "skipped": [],
+ "consoleErrors": 0,
+ "consoleErrorSamples": [],
+ "pageErrors": [],
+ "shots": [
+  {
+   "file": "verifier/evidence/electron-ui/reference/01-01-initial.png",
+   "bytes": 25384
+  },
+  {
+   "file": "verifier/evidence/electron-ui/reference/02-02-pet-added.png",
+   "bytes": 37917
+  },
+  {
+   "file": "verifier/evidence/electron-ui/reference/03-03-cage-added.png",
+   "bytes": 32954
+  },
+  {
+   "file": "verifier/evidence/electron-ui/reference/04-04-order-created.png",
+   "bytes": 39606
+  },
+  {
+   "file": "verifier/evidence/electron-ui/reference/05-05-checked-in.png",
+   "bytes": 40957
+  },
+  {
+   "file": "verifier/evidence/electron-ui/reference/06-06-care-saved.png",
+   "bytes": 46321
+  },
+  {
+   "file": "verifier/evidence/electron-ui/reference/07-07-board.png",
+   "bytes": 31054
+  },
+  {
+   "file": "verifier/evidence/electron-ui/reference/08-08-settle-preview.png",
+   "bytes": 56862
+  },
+  {
+   "file": "verifier/evidence/electron-ui/reference/09-09-settled.png",
+   "bytes": 54166
+  },
+  {
+   "file": "verifier/evidence/electron-ui/reference/10-10-report.png",
+   "bytes": 40998
+  }
+ ],
+ "error": null
+}

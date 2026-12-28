@@ -1,0 +1,15 @@
+[harness] window opened: url=file:///<work>/pkg/task/initial/renderer/index.html
+[harness] versions {"appName":"宠物寄养店台账","appVersion":"1.4.0","userData":"<work>\\ui_run_initial\\userdata-initial","locale":"zh-CN","electron":"31.7.7","chrome":"126.0.6478.234","node":"20.18.0","v8":"12.6.228.30-electron.0","platform":"win32","arch":"x64","execPath":"<work>\\env\\vendor\\electron\\dist\\electron.exe","osVersion":"10.0.26100","hostOs":"Windows_NT 10.0.26100 (x64)","hostNode":"v22.23.2"}
+[ui-test] channels=24 newModuleAvailable=false effectiveMode=legacy
+[step PASS] render: 首屏中文标题 + 既有 4 视图导航 (33ms)
+[shot] <work>\ui_run_initial\01-01-initial.png (17923 bytes)
+[step PASS] pets: 表单新增宠物 → 列表出现 PET-0001 (93ms)
+[shot] <work>\ui_run_initial\02-02-pet-added.png (34066 bytes)
+[step PASS] cages: 表单新增笼位 → 列表出现 CAGE-001 A-01（88 元 → 8800 分） (78ms)
+[shot] <work>\ui_run_initial\03-03-cage-added.png (28969 bytes)
+[step PASS] orders: 新建寄养订单（2026-04-01 → 2026-04-09，8 晚）→ ORD-0001 reserved (64ms)
+[shot] <work>\ui_run_initial\04-04-order-created.png (35004 bytes)
+[step PASS] legacy: 新模块未实现（care:list → NOT_IMPLEMENTED；无办理入住按钮/无 care 视图） (3ms)
+[step PASS] legacy: 取消订单按钮 → cancelled (23ms)
+[shot] <work>\ui_run_initial\05-05-legacy-cancelled.png (34451 bytes)
+[harness] scenario finished ok=true steps=6 shots=5 pageErrors=0 consoleErrors=0

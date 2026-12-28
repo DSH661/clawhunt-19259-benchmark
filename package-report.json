@@ -1,0 +1,278 @@
+{
+ "package": "clawhunt-19259-b5-feature-electron-10246",
+ "parts": {
+  "provenance": {
+   "checks": [
+    {
+     "detail": "",
+     "item": "README.md present (>=400 chars)",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "SOURCES.md present (>=400 chars)",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "THIRD-PARTY.md present (>=400 chars)",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "UNIQUENESS.md present (>=400 chars)",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "LICENSE: MIT + explicit AI training / evaluation / rewriting permission",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "SOURCES.md: original + synthetic data + no real data / credentials / PII",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "fixtures/seed-data.json present",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "fixtures/import-clean.csv present",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "fixtures/import-dirty.csv present",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "tools/check_package.py present",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "tools/gen_seed.py present",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "tools/make_manifest.py present",
+     "ok": true
+    },
+    {
+     "detail": "missing: ",
+     "item": "logs/: required raw logs + smoke PNGs present",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "logs/initial-tests.log & reference-tests.log show 20 pass / 0 fail",
+     "ok": true
+    },
+    {
+     "detail": "png=17923B",
+     "item": "logs/smoke-initial.log: real Electron smoke exit=0, consoleErrors=0; PNG > 10KB",
+     "ok": true
+    },
+    {
+     "detail": "png=25384B",
+     "item": "logs/smoke-reference.log: real Electron smoke exit=0, consoleErrors=0; PNG > 10KB",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "logs/verifier-initial.log shows 23/64 and logs/verifier-reference.log shows 64/64",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "logs/discrimination.log shows ALL OK",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "logs/check_package.log shows 4/4 parts present (self-check evidence)",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "logs/clean-repro.log: clean copy -> npm ci -> 20 pass x2 -> verifier 64/64 -> check_package 4/4 + manifest ok",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  "solution": {
+   "checks": [
+    {
+     "detail": "missing: ",
+     "item": "reference workspace files present (existing system + new module)",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "reference package.json: preloaded harness + electron",
+     "ok": true
+    },
+    {
+     "detail": "missing: ",
+     "item": "reference register.js wires all 24 channels (legacy 12 + new 12)",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "shared/ipc-contract.js identical between initial and reference",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "preload.js identical between initial and reference and exposes only petShop.{invoke,listChannels}",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "reference renderer has 7 views incl. care/board/reports + settle preview",
+     "ok": true
+    },
+    {
+     "detail": "missing: ",
+     "item": "reference renderer app.js wires new-module channels",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "legacy tests + boot harness byte-identical across initial, reference and verifier goldens",
+     "ok": true
+    },
+    {
+     "detail": "bytes=52833",
+     "item": "solution/reference-solution.patch present and covers new module files (heuristic)",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "solution/DESIGN.md present with contract/billing/verifier notes",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "solution/BENCHMARKS.md present with measured numbers incl. 64/64 and 23/64",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  "task": {
+   "checks": [
+    {
+     "detail": "",
+     "item": "task/TASK.md exists with three review rounds + non-goals + acceptance",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "task/docs/baseline.md + repro.md",
+     "ok": true
+    },
+    {
+     "detail": "missing: ",
+     "item": "initial workspace files present (existing system, layered)",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "initial package.json: preloaded harness + electron/jsdom + test/smoke scripts",
+     "ok": true
+    },
+    {
+     "detail": "new channels in initial register: []; new files: []",
+     "item": "initial really lacks the new module (no new channels in register.js; no new domain files)",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "initial register.js wires all 12 legacy channels",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "shared/ipc-contract.js lists all 24 channels",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "initial tests/legacy/behaviors.test.js defines 20 legacy tests L01–L20",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "initial renderer has 4 legacy views only (no care/board/reports views)",
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  "verification": {
+   "checks": [
+    {
+     "detail": "items=37 cats=['交互与性能', '功能', '回归与安全', '定量', '视觉']",
+     "item": "rubric.json has >=25 yes/no items covering 视觉/功能/定量 with method+evidence",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "rubric.md present and mirrors rubric.json (>1500 chars, mentions 视觉/功能/定量)",
+     "ok": true
+    },
+    {
+     "detail": "missing: ",
+     "item": "verifier core files + goldens + 3 reports present",
+     "ok": true
+    },
+    {
+     "detail": "ids=['ALT', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8']; bad=[]",
+     "item": "9 discrimination variants present (ALT + S1–S8) with variant.json + overlay files",
+     "ok": true
+    },
+    {
+     "detail": "total=64 passed=64 failed=0",
+     "item": "verifier/report.json: reference passes 64/64 with exact id set (B01–B30, C01–C10, R00–R20, S01–S03)",
+     "ok": true
+    },
+    {
+     "detail": "total=64 passed=23 failed=41 failed_set_match=True",
+     "item": "verifier/initial-report.json: initial 23/64 with exact 41 designed failures (B01–B30, C01–C10, S03)",
+     "ok": true
+    },
+    {
+     "detail": "ids=['ALT', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'] all_ok=True alt_ok=True shorts_ok=True",
+     "item": "verifier/discrimination-report.json: ALT 64/64 PASS, S1–S8 each FAIL with must_fail hit",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "item": "verifier harness is black-box: checks.cjs requires only ./lib.cjs (never imports target modules)",
+     "ok": true
+    }
+   ],
+   "ok": true
+  }
+ },
+ "policy": "b5-electron-feature-10246-v1",
+ "summary": {
+  "checks_passed": 48,
+  "checks_total": 48,
+  "manifest": {
+   "extra": 0,
+   "files": 149,
+   "mismatched": 0,
+   "missing": 0
+  },
+  "parts_present": 4,
+  "parts_total": 4
+ }
+}

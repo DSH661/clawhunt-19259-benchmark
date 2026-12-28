@@ -1,0 +1,99 @@
+{
+  "seed": 10246,
+  "note": "纯合成数据（虚构宠物/主人/电话），由 tools/gen_seed.py 确定性生成",
+  "pets": [
+    {
+      "name": "豆豆",
+      "species": "dog",
+      "breed": "边境牧羊犬",
+      "weightKg": 9.5,
+      "ownerName": "王女士",
+      "ownerPhone": "13800001001",
+      "nextVaccineDate": "2026-04-03",
+      "notes": "怕生，先安抚"
+    },
+    {
+      "name": "旺财",
+      "species": "dog",
+      "breed": "柴犬",
+      "weightKg": 7.7,
+      "ownerName": "张先生",
+      "ownerPhone": "13800001002",
+      "nextVaccineDate": "2026-04-20",
+      "notes": ""
+    },
+    {
+      "name": "咪咪",
+      "species": "cat",
+      "breed": "英短",
+      "weightKg": 4.9,
+      "ownerName": "李女士",
+      "ownerPhone": "13800001003",
+      "nextVaccineDate": "2026-04-09",
+      "notes": "需每日梳毛"
+    },
+    {
+      "name": "小黑",
+      "species": "dog",
+      "breed": "柴犬",
+      "weightKg": 7.7,
+      "ownerName": "赵先生",
+      "ownerPhone": "13800001004",
+      "nextVaccineDate": null,
+      "notes": "幼犬，少食多餐"
+    }
+  ],
+  "cages": [
+    {
+      "code": "A-01",
+      "type": "标准间",
+      "dailyRateCents": 8800,
+      "active": true,
+      "notes": "靠门第一间"
+    },
+    {
+      "code": "A-02",
+      "type": "标准间",
+      "dailyRateCents": 8800,
+      "active": true,
+      "notes": ""
+    },
+    {
+      "code": "B-01",
+      "type": "豪华间",
+      "dailyRateCents": 12800,
+      "active": true,
+      "notes": "带摄像头"
+    },
+    {
+      "code": "C-01",
+      "type": "猫别墅",
+      "dailyRateCents": 6600,
+      "active": true,
+      "notes": "猫专用"
+    }
+  ],
+  "orders": [
+    {
+      "pet": "豆豆",
+      "cage": "A-01",
+      "checkInDate": "2026-04-01",
+      "checkOutDate": "2026-04-09",
+      "status": "reserved"
+    },
+    {
+      "pet": "咪咪",
+      "cage": "C-01",
+      "checkInDate": "2026-04-02",
+      "checkOutDate": "2026-04-05",
+      "status": "reserved"
+    },
+    {
+      "pet": "旺财",
+      "cage": "A-02",
+      "checkInDate": "2026-03-20",
+      "checkOutDate": "2026-03-23",
+      "status": "cancelled"
+    }
+  ]
+}

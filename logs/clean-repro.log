@@ -1,0 +1,14 @@
+# clean-repro #19259  started_at=2026-12-28T03:00:01Z
+# host: Windows native (no Docker), Node=v22.23.2 python=3.12.10
+# copy package -> <temp>/pkg (fresh temp dir under system temp; excluding node_modules/.work/.tmp/smoke-out/__pycache__)
+[verifier npm ci] rc=0 secs=1.5 added 63 packages in 1s
+[initial npm ci] rc=0 secs=3.0 added 128 packages in 3s
+[initial npm test #1] rc=0 secs=2.7 20 pass=True | npm notice run pet-boarding@1.4.0 test | npm notice run node --test tests/legacy/behaviors.test.js
+[initial npm test #2] rc=0 secs=2.7 20 pass=True | npm notice run pet-boarding@1.4.0 test | npm notice run node --test tests/legacy/behaviors.test.js
+[reference npm ci] rc=0 secs=3.0 added 128 packages in 3s
+[reference npm test #1] rc=0 secs=2.8 20 pass=True | npm notice run pet-boarding@1.0.0 test | npm notice run node --test tests/legacy/behaviors.test.js
+[reference npm test #2] rc=0 secs=2.8 20 pass=True | npm notice run pet-boarding@1.0.0 test | npm notice run node --test tests/legacy/behaviors.test.js
+[verifier reference] rc=0 secs=10.3 | groups: B=30/30 | C=10/10 | R=21/21 | S=3/3 | TOTAL: 64/64 passed, 0 failed -> verifier\.work\clean-repro-report.json
+[check_package --no-write] rc=0 secs=0.5 | [4/4 provenance] 20/20 checks OK | 4/4 parts present | manifest: ok (149 files, 0 missing, 0 extra, 0 mismatched)
+[gen_seed --check] rc=0 secs=0.1 | ok fixtures\import-dirty.csv sha256=571d2a75e8ce529e bytes=459 | gen_seed --check: OK
+# clean-repro: OK

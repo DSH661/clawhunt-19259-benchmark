@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>宠物寄养店台账</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>宠物寄养店台账</h1>
+    <nav id="nav" class="nav" aria-label="主导航">
+      <button type="button" class="nav-btn active" data-view="dashboard">总览</button>
+      <button type="button" class="nav-btn" data-view="pets">宠物档案</button>
+      <button type="button" class="nav-btn" data-view="cages">笼位管理</button>
+      <button type="button" class="nav-btn" data-view="orders">寄养订单</button>
+      <button type="button" class="nav-btn" data-view="care">每日照护</button>
+      <button type="button" class="nav-btn" data-view="board">占用看板</button>
+      <button type="button" class="nav-btn" data-view="reports">月报表</button>
+    </nav>
+    <div id="reminder-badges" class="badges" aria-live="polite"></div>
+  </header>
+
+  <main id="view-root">
+    <section id="view-dashboard" class="view active" data-view="dashboard">
+      <h2>总览</h2>
+      <div id="summary-cards" class="cards"></div>
+      <div id="dashboard-reminders" class="panel"></div>
+    </section>
+
+    <section id="view-pets" class="view" data-view="pets" hidden>
+      <h2>宠物档案</h2>
+      <form id="pet-form" class="form-grid" autocomplete="off">
+        <label>名字 <input name="name" required maxlength="40" /></label>
+        <label>种类
+          <select name="species">
+            <option value="dog">犬</option>
+            <option value="cat">猫</option>
+            <option value="other">其他</option>
+          </select>
+        </label>
+        <label>品种 <input name="breed" maxlength="40" /></label>
+        <label>体重(kg) <input name="weightKg" type="number" step="0.1" min="0.1" max="100" required /></label>
+        <label>主人 <input name="ownerName" required maxlength="40" /></label>
+        <label>电话 <input name="ownerPhone" required maxlength="20" /></label>
+        <label>疫苗到期日 <input name="nextVaccineDate" type="date" /></label>
+        <label>备注 <input name="notes" maxlength="200" /></label>
+        <button type="submit" class="primary">新增宠物</button>
+      </form>
+      <div class="toolbar">
+        <input id="pet-search" placeholder="搜索名字/主人/电话/品种" />
+      </div>
+      <table class="table">
+        <thead><tr><th>编号</th><th>名字</th><th>种类</th><th>品种</th><th>体重</th><th>主人</th><th>电话</th><th>疫苗到期</th><th>操作</th></tr></thead>
+        <tbody id="pet-list"></tbody>
+      </table>
+    </section>
+
+    <section id="view-cages" class="view" data-view="cages" hidden>
+      <h2>笼位管理</h2>
+      <form id="cage-form" class="form-grid" autocomplete="off">
+        <label>编号 <input name="code" required maxlength="12" placeholder="如 A-01" /></label>
+        <label>类型
+          <select name="type">
+            <option value="标准间">标准间</option>
+            <option value="豪华间">豪华间</option>
+            <option value="猫别墅">猫别墅</option>
+          </select>
+        </label>
+        <label>日租(元) <input name="dailyRate" type="number" step="0.01" min="0" required /></label>
+        <label>备注 <input name="notes" maxlength="200" /></label>
+        <button type="submit" class="primary">新增笼位</button>
+      </form>
+      <table class="table">
+        <thead><tr><th>编号</th><th>笼位号</th><th>类型</th><th>日租(分)</th><th>启用</th><th>清洁日</th><th>操作</th></tr></thead>
+        <tbody id="cage-list"></tbody>
+      </table>
+    </section>
+
+    <section id="view-orders" class="view" data-view="orders" hidden>
+      <h2>寄养订单</h2>
+      <form id="order-form" class="form-grid" autocomplete="off">
+        <label>宠物 <select name="petId" required></select></label>
+        <label>笼位 <select name="cageId" required></select></label>
+        <label>入住日期 <input name="checkInDate" type="date" required /></label>
+        <label>离店日期 <input name="checkOutDate" type="date" required /></label>
+        <button type="submit" class="primary">新建订单</button>
+      </form>
+      <div class="toolbar">
+        <select id="order-filter-status">
+          <option value="">全部状态</option>
+          <option value="reserved">已预订</option>
+          <option value="checked_in">入住中</option>
+          <option value="checked_out">已离店</option>
+          <option value="cancelled">已取消</option>
+        </select>
+      </div>
+      <table class="table">
+        <thead><tr><th>订单号</th><th>宠物</th><th>笼位</th><th>入住</th><th>离店</th><th>晚数</th><th>日租(分)</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="order-list"></tbody>
+      </table>
+      <div id="settle-preview" class="panel" hidden>
+        <h3>离店结算预览</h3>
+        <pre id="settle-preview-text"></pre>
+        <div id="settle-preview-total" class="total"></div>
+      </div>
+    </section>
+
+    <section id="view-care" class="view" data-view="care" hidden>
+      <h2>每日照护</h2>
+      <form id="care-form" class="form-grid" autocomplete="off">
+        <label>订单 <select name="orderId" required></select></label>
+        <label>日期 <input name="date" type="date" required /></label>
+        <label>照护人 <input name="caregiver" required maxlength="40" /></label>
+        <label class="check"><input type="checkbox" name="breakfast" /> 早餐</label>
+        <label class="check"><input type="checkbox" name="lunch" /> 午餐</label>
+        <label class="check"><input type="checkbox" name="dinner" /> 晚餐</label>
+        <label class="check"><input type="checkbox" name="walk" /> 遛弯</label>
+        <label class="check"><input type="checkbox" name="cleaning" /> 清洁</label>
+        <label class="check"><input type="checkbox" name="abnormal" /> 异常</label>
+        <label class="check"><input type="checkbox" name="medGiven" /> 已用药</label>
+        <label>药品 <input name="medName" maxlength="60" /></label>
+        <label>剂量 <input name="medDose" maxlength="60" /></label>
+        <label>体重(kg) <input name="weightKg" type="number" step="0.1" min="0.1" max="100" /></label>
+        <label>备注 <input name="note" maxlength="500" /></label>
+        <button type="submit" class="primary">保存照护记录</button>
+      </form>
+      <div class="toolbar">
+        <label>筛选日期 <input id="care-filter-date" type="date" /></label>
+        <label class="check"><input id="care-filter-abnormal" type="checkbox" /> 仅异常</label>
+      </div>
+      <table class="table">
+        <thead><tr><th>记录号</th><th>订单</th><th>日期</th><th>照护人</th><th>餐食(早/午/晚)</th><th>遛弯</th><th>清洁</th><th>用药</th><th>体重</th><th>异常</th><th>备注</th><th>操作</th></tr></thead>
+        <tbody id="care-list"></tbody>
+      </table>
+    </section>
+
+    <section id="view-board" class="view" data-view="board" hidden>
+      <h2>笼位占用看板</h2>
+      <div class="toolbar">
+        <label>日期 <input id="board-date" type="date" /></label>
+        <button type="button" data-action="load-board" class="primary">刷新看板</button>
+      </div>
+      <div id="board-summary" class="cards"></div>
+      <div id="board-grid" class="board-grid"></div>
+    </section>
+
+    <section id="view-reports" class="view" data-view="reports" hidden>
+      <h2>月统计报表</h2>
+      <div class="toolbar">
+        <label>月份 <input id="report-month" type="month" /></label>
+        <button type="button" data-action="load-report" class="primary">生成报表</button>
+        <button type="button" data-action="export-monthly-csv">导出笼位入住率 CSV</button>
+      </div>
+      <div id="report-summary" class="cards"></div>
+      <table class="table">
+        <thead><tr><th>笼位号</th><th>类型</th><th>占用晚数</th><th>当月天数</th><th>入住率(%)</th></tr></thead>
+        <tbody id="report-cages"></tbody>
+      </table>
+      <pre id="report-csv" class="csv-box" hidden></pre>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

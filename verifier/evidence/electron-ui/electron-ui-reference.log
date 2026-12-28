@@ -1,0 +1,24 @@
+[harness] window opened: url=file:///<work>/pkg/solution/reference/renderer/index.html
+[harness] versions {"appName":"宠物寄养店台账","appVersion":"1.0.0","userData":"<work>\\ui_run_reference\\userdata-reference","locale":"zh-CN","electron":"31.7.7","chrome":"126.0.6478.234","node":"20.18.0","v8":"12.6.228.30-electron.0","platform":"win32","arch":"x64","execPath":"<work>\\env\\vendor\\electron\\dist\\electron.exe","osVersion":"10.0.26100","hostOs":"Windows_NT 10.0.26100 (x64)","hostNode":"v22.23.2"}
+[ui-test] channels=24 newModuleAvailable=true effectiveMode=full
+[step PASS] render: 首屏中文标题 + 既有 4 视图导航 (36ms)
+[shot] <work>\ui_run_reference\01-01-initial.png (25384 bytes)
+[step PASS] pets: 表单新增宠物 → 列表出现 PET-0001 (115ms)
+[shot] <work>\ui_run_reference\02-02-pet-added.png (37917 bytes)
+[step PASS] cages: 表单新增笼位 → 列表出现 CAGE-001 A-01（88 元 → 8800 分） (60ms)
+[shot] <work>\ui_run_reference\03-03-cage-added.png (32954 bytes)
+[step PASS] orders: 新建寄养订单（2026-04-01 → 2026-04-09，8 晚）→ ORD-0001 reserved (66ms)
+[shot] <work>\ui_run_reference\04-04-order-created.png (39606 bytes)
+[step PASS] full: 办理入住 → 订单行 checked_in（出现结算预览/离店结算按钮） (26ms)
+[shot] <work>\ui_run_reference\05-05-checked-in.png (40957 bytes)
+[step PASS] full: 每日照护打卡（2026-04-01 / 小张 / 早餐+清洁）→ CARE-0001 (97ms)
+[shot] <work>\ui_run_reference\06-06-care-saved.png (46321 bytes)
+[step PASS] full: 占用看板（2026-04-01）→ A-01 occupied，计数/占用率显示 (32ms)
+[shot] <work>\ui_run_reference\07-07-board.png (31054 bytes)
+[step PASS] full: 结算预览 → 文本小票（INV-20260409-001 / 合计应付 ¥633.60） (59ms)
+[shot] <work>\ui_run_reference\08-08-settle-preview.png (56862 bytes)
+[step PASS] full: 离店结算 → 订单行 checked_out（锁单） (25ms)
+[shot] <work>\ui_run_reference\09-09-settled.png (54166 bytes)
+[step PASS] full: 月报表（2026-04）→ A-01 行（占 8 晚/30 天/26.7%）+ 导出 CSV (68ms)
+[shot] <work>\ui_run_reference\10-10-report.png (40998 bytes)
+[harness] scenario finished ok=true steps=10 shots=10 pageErrors=0 consoleErrors=0

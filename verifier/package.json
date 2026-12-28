@@ -1,0 +1,9 @@
+{
+  "name": "pet-ledger-10246-verifier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "独立判分器依赖",
+  "dependencies": {
+    "jsdom": "24.1.3"
+  }
+}

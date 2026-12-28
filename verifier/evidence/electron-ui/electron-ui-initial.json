@@ -1,0 +1,141 @@
+{
+ "exit": 0,
+ "label": "initial",
+ "target": "task/initial",
+ "modeRequested": "auto",
+ "modeEffective": "legacy",
+ "newModuleAvailable": false,
+ "channels": [
+  "dashboard:summary",
+  "pets:list",
+  "pets:create",
+  "pets:update",
+  "pets:delete",
+  "cages:list",
+  "cages:create",
+  "cages:update",
+  "cages:delete",
+  "orders:list",
+  "orders:create",
+  "orders:cancel",
+  "cages:setCleaning",
+  "orders:checkIn",
+  "orders:previewSettlement",
+  "orders:settle",
+  "orders:importCsv",
+  "care:list",
+  "care:upsert",
+  "care:delete",
+  "board:occupancy",
+  "reminders:list",
+  "reports:monthly",
+  "reports:monthlyCsv"
+ ],
+ "startedAt": "2026-12-28T02:53:17.718Z",
+ "finishedAt": "2026-12-28T02:53:19.380Z",
+ "secs": "1.8",
+ "versions": {
+  "appName": "宠物寄养店台账",
+  "appVersion": "1.4.0",
+  "userData": "<temp>/userdata-initial",
+  "locale": "zh-CN",
+  "electron": "31.7.7",
+  "chrome": "126.0.6478.234",
+  "node": "20.18.0",
+  "v8": "12.6.228.30-electron.0",
+  "platform": "win32",
+  "arch": "x64",
+  "execPath": "<work>\\env\\vendor\\electron\\dist\\electron.exe",
+  "osVersion": "10.0.26100",
+  "hostOs": "Windows_NT 10.0.26100 (x64)",
+  "hostNode": "v22.23.2"
+ },
+ "userData": "<temp>/userdata-initial (isolated via --user-data-dir)",
+ "steps": [
+  {
+   "name": "render: 首屏中文标题 + 既有 4 视图导航",
+   "ok": true,
+   "ms": 33,
+   "value": {
+    "title": "宠物寄养店台账",
+    "views": [
+     "dashboard",
+     "pets",
+     "cages",
+     "orders"
+    ]
+   }
+  },
+  {
+   "name": "pets: 表单新增宠物 → 列表出现 PET-0001",
+   "ok": true,
+   "ms": 93,
+   "value": {
+    "row": "PET-0001 豆豆 犬 柯基 8.5 王女士 13800000001 2026-04-02 删除"
+   }
+  },
+  {
+   "name": "cages: 表单新增笼位 → 列表出现 CAGE-001 A-01（88 元 → 8800 分）",
+   "ok": true,
+   "ms": 78,
+   "value": {
+    "row": "CAGE-001 A-01 标准间 8800 是 - 停用 删除"
+   }
+  },
+  {
+   "name": "orders: 新建寄养订单（2026-04-01 → 2026-04-09，8 晚）→ ORD-0001 reserved",
+   "ok": true,
+   "ms": 64,
+   "value": {
+    "row": "ORD-0001 豆豆 A-01 2026-04-01 2026-04-09 8 8800 已预订 取消"
+   }
+  },
+  {
+   "name": "legacy: 新模块未实现（care:list → NOT_IMPLEMENTED；无办理入住按钮/无 care 视图）",
+   "ok": true,
+   "ms": 3,
+   "value": {
+    "probe": "NOT_IMPLEMENTED",
+    "anyView": false,
+    "btn": false,
+    "cancel": true,
+    "totalCh": 24
+   }
+  },
+  {
+   "name": "legacy: 取消订单按钮 → cancelled",
+   "ok": true,
+   "ms": 23,
+   "value": {
+    "status": "cancelled"
+   }
+  }
+ ],
+ "skipped": [],
+ "consoleErrors": 0,
+ "consoleErrorSamples": [],
+ "pageErrors": [],
+ "shots": [
+  {
+   "file": "verifier/evidence/electron-ui/initial/01-01-initial.png",
+   "bytes": 17923
+  },
+  {
+   "file": "verifier/evidence/electron-ui/initial/02-02-pet-added.png",
+   "bytes": 34066
+  },
+  {
+   "file": "verifier/evidence/electron-ui/initial/03-03-cage-added.png",
+   "bytes": 28969
+  },
+  {
+   "file": "verifier/evidence/electron-ui/initial/04-04-order-created.png",
+   "bytes": 35004
+  },
+  {
+   "file": "verifier/evidence/electron-ui/initial/05-05-legacy-cancelled.png",
+   "bytes": 34451
+  }
+ ],
+ "error": null
+}

@@ -1,0 +1,24 @@
+{
+  "name": "pet-boarding",
+  "productName": "宠物寄养店台账",
+  "version": "1.0.0",
+  "description": "宠物寄养店台账（参考解：既有宠物/笼位/订单 + 寄养订单与每日照护新模块：入住/照护打卡/占用看板/离店结算/提醒/CSV 导入/月报表）",
+  "main": "main.js",
+  "private": true,
+  "petShop": {
+    "harness": "preloaded",
+    "contract": "shared/ipc-contract.js"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/legacy/behaviors.test.js",
+    "smoke": "node scripts/smoke.js"
+  },
+  "devDependencies": {
+    "electron": "31.7.7",
+    "jsdom": "24.1.3"
+  },
+  "allowScripts": {
+    "electron@31.7.7": true
+  }
+}

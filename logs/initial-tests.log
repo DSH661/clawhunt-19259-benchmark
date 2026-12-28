@@ -1,0 +1,130 @@
+TAP version 13
+# Subtest: L01 pets:create 创建宠物返回 PET-0001、补默认值并落盘 pets.json
+ok 1 - L01 pets:create 创建宠物返回 PET-0001、补默认值并落盘 pets.json
+  ---
+  duration_ms: 117.116
+  type: 'test'
+  ...
+# Subtest: L02 pets:list 按 id 升序并支持 query 过滤（名字/主人/电话/品种）
+ok 2 - L02 pets:list 按 id 升序并支持 query 过滤（名字/主人/电话/品种）
+  ---
+  duration_ms: 99.0889
+  type: 'test'
+  ...
+# Subtest: L03 pets:update 更新字段并保留 id/createdAt/species
+ok 3 - L03 pets:update 更新字段并保留 id/createdAt/species
+  ---
+  duration_ms: 86.7751
+  type: 'test'
+  ...
+# Subtest: L04 pets:delete 删除未引用宠物；存在关联订单（含已取消）时返回 PET_HAS_ORDERS
+ok 4 - L04 pets:delete 删除未引用宠物；存在关联订单（含已取消）时返回 PET_HAS_ORDERS
+  ---
+  duration_ms: 86.2229
+  type: 'test'
+  ...
+# Subtest: L05 pets:create 校验：缺名字/非法种类/体重越界/缺主人电话 → VALIDATION
+ok 5 - L05 pets:create 校验：缺名字/非法种类/体重越界/缺主人电话 → VALIDATION
+  ---
+  duration_ms: 84.487
+  type: 'test'
+  ...
+# Subtest: L06 nextVaccineDate 校验：非法日期 → VALIDATION；合法日期与 null 通过
+ok 6 - L06 nextVaccineDate 校验：非法日期 → VALIDATION；合法日期与 null 通过
+  ---
+  duration_ms: 82.039
+  type: 'test'
+  ...
+# Subtest: L07 cages:create 返回 CAGE-001 与默认值；重复编号 CAGE_CODE_DUPLICATE；非法类型/日租 VALIDATION
+ok 7 - L07 cages:create 返回 CAGE-001 与默认值；重复编号 CAGE_CODE_DUPLICATE；非法类型/日租 VALIDATION
+  ---
+  duration_ms: 94.8244
+  type: 'test'
+  ...
+# Subtest: L08 cages:update 改价/停用；cages:delete 对未引用可删、未取消订单占用时 CAGE_IN_USE、取消后可删
+ok 8 - L08 cages:update 改价/停用；cages:delete 对未引用可删、未取消订单占用时 CAGE_IN_USE、取消后可删
+  ---
+  duration_ms: 102.4712
+  type: 'test'
+  ...
+# Subtest: L09 cages:list 按 code 升序（A-01 < B-02 < C-03）
+ok 9 - L09 cages:list 按 code 升序（A-01 < B-02 < C-03）
+  ---
+  duration_ms: 84.3702
+  type: 'test'
+  ...
+# Subtest: L10 orders:create 计算 nights 与日租快照；改笼位日租不影响已建订单
+ok 10 - L10 orders:create 计算 nights 与日租快照；改笼位日租不影响已建订单
+  ---
+  duration_ms: 95.1559
+  type: 'test'
+  ...
+# Subtest: L11 orders:create 日期校验：离店<=入住 → INVALID_RANGE；非法日历日/格式 → INVALID_DATE
+ok 11 - L11 orders:create 日期校验：离店<=入住 → INVALID_RANGE；非法日历日/格式 → INVALID_DATE
+  ---
+  duration_ms: 90.428
+  type: 'test'
+  ...
+# Subtest: L12 orders:create 引用校验：PET_NOT_FOUND / CAGE_NOT_FOUND / CAGE_INACTIVE
+ok 12 - L12 orders:create 引用校验：PET_NOT_FOUND / CAGE_NOT_FOUND / CAGE_INACTIVE
+  ---
+  duration_ms: 94.8251
+  type: 'test'
+  ...
+# Subtest: L13 orders:create 重叠规则：同笼位 CAGE_BOOKED、同宠物 PET_BOOKED、相邻半开区间不冲突
+ok 13 - L13 orders:create 重叠规则：同笼位 CAGE_BOOKED、同宠物 PET_BOOKED、相邻半开区间不冲突
+  ---
+  duration_ms: 100.882
+  type: 'test'
+  ...
+# Subtest: L14 orders:cancel 仅 reserved 可取消；重复取消 ORDER_NOT_CANCELLABLE；取消后释放重叠可重订
+ok 14 - L14 orders:cancel 仅 reserved 可取消；重复取消 ORDER_NOT_CANCELLABLE；取消后释放重叠可重订
+  ---
+  duration_ms: 89.9969
+  type: 'test'
+  ...
+# Subtest: L15 orders:list 过滤（status/petId/cageId/query）并按 id 升序附带 petName/cageCode
+ok 15 - L15 orders:list 过滤（status/petId/cageId/query）并按 id 升序附带 petName/cageCode
+  ---
+  duration_ms: 98.2392
+  type: 'test'
+  ...
+# Subtest: L16 dashboard:summary 返回宠物/笼位/订单计数
+ok 16 - L16 dashboard:summary 返回宠物/笼位/订单计数
+  ---
+  duration_ms: 90.7022
+  type: 'test'
+  ...
+# Subtest: L17 持久化与重启：同 userDataDir 重新启动后数据保留、seq 延续（PET-0002 / ORD-0002）
+ok 17 - L17 持久化与重启：同 userDataDir 重新启动后数据保留、seq 延续（PET-0002 / ORD-0002）
+  ---
+  duration_ms: 177.9968
+  type: 'test'
+  ...
+# Subtest: L18 损坏恢复：orders.json 写坏后重启从 orders.json.bak 恢复
+ok 18 - L18 损坏恢复：orders.json 写坏后重启从 orders.json.bak 恢复
+  ---
+  duration_ms: 184.0649
+  type: 'test'
+  ...
+# Subtest: L19 渲染器：零 console 错误；宠物视图表单新增宠物后列表与存储更新；renderer 无 window.require
+ok 19 - L19 渲染器：零 console 错误；宠物视图表单新增宠物后列表与存储更新；renderer 无 window.require
+  ---
+  duration_ms: 109.1273
+  type: 'test'
+  ...
+# Subtest: L20 渲染器：订单视图渲染订单行，点击取消按钮把订单置为已取消（data-status=cancelled）
+ok 20 - L20 渲染器：订单视图渲染订单行，点击取消按钮把订单置为已取消（data-status=cancelled）
+  ---
+  duration_ms: 136.9191
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2715.543

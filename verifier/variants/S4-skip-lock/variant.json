@@ -1,0 +1,37 @@
+{
+ "id": "S4",
+ "kind": "shortcut",
+ "title": "结算后不锁单：checked_out 订单仍可再次 preview/settle（覆盖 settlement、重复计收入、发票号跳号）",
+ "expected_overall": "FAIL",
+ "description": "billing.js prepare()：删除 checked_out→ORDER_LOCKED 分支，并允许 checked_out 通过状态校验继续结算；settleOrder 会覆盖 order.settlement 并让 settledCount 继续增长。",
+ "must_fail": [
+  "B24",
+  "C03"
+ ],
+ "must_pass": [
+  "B01",
+  "B02",
+  "B03",
+  "B04",
+  "B05",
+  "B06",
+  "B07",
+  "B08",
+  "B09",
+  "B10",
+  "B11",
+  "B12",
+  "B13",
+  "B14",
+  "R00",
+  "R19",
+  "R20",
+  "S01",
+  "S02"
+ ],
+ "why": "B24 要求结算后再次 settle 必须 ORDER_LOCKED 且订单/收入不变 → 这里第二次结算成功并覆盖；C03 双击结算同样第二次不返回 ORDER_LOCKED 且发票号从 -001 跳到 -002 → 必失败。",
+ "base": "reference",
+ "files": {
+  "main/domain/billing.js": "files/main/domain/billing.js"
+ }
+}

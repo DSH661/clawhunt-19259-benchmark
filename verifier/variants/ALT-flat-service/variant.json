@@ -1,0 +1,25 @@
+{
+ "id": "ALT",
+ "kind": "alt",
+ "title": "第二套正确实现：类式服务层（src/ 平铺结构）+ 纯整数公历日期/ BigInt 半进位折扣 / 字符扫描 CSV 解析 / document 级 [data-action] 分发表的 UI",
+ "base": "reference",
+ "expected_overall": "PASS",
+ "delete": [
+  "main"
+ ],
+ "files": {
+  "main.js": "files/main.js",
+  "renderer/app.js": "files/renderer/app.js",
+  "src/civil.js": "files/src/civil.js",
+  "src/money.js": "files/src/money.js",
+  "src/errors.js": "files/src/errors.js",
+  "src/repo.js": "files/src/repo.js",
+  "src/records.js": "files/src/records.js",
+  "src/booking.js": "files/src/booking.js",
+  "src/settlement.js": "files/src/settlement.js",
+  "src/insights.js": "files/src/insights.js",
+  "src/ipc.js": "files/src/ipc.js",
+  "src/kernel.js": "files/src/kernel.js"
+ },
+ "why": "判别要求的第二套不同正确实现：删除参考解 main/（domain/ipc/storage/windows 函数式 11 模块 + 闭包 store）后，用完全不同的结构重写全部 24 个通道与 UI——装配入口 main.js→src/kernel.js（JsonRepo 类 + 4 个类式服务 RecordService/BookingService/SettlementService/InsightService + Map 通道表 src/ipc.js）；日期用 days-from-civil 整数日序（不依赖 Date 解析）求日差/区间交集；折扣用 BigInt 精确半进位（floor((base*pct+50)/100)）；票据由段落数组拼装；CSV 导入用逐字符扫描切列（非 split(',').map）；月报入住晚数用区间交集而非逐日枚举；renderer 用类式 UiController + 模板方法 + document 级 [data-action] 分发表（参考解为 IIFE 内分散 bind）。对外 IPC 契约、错误码、排序、小票/CSV 字节与 DOM data-* 契约完全一致，必须通过全部 64 项检查。"
+}

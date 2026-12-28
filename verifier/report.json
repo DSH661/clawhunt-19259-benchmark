@@ -1,0 +1,483 @@
+{
+ "policy": "b5-electron-feature-10246-v1",
+ "target": "solution/reference",
+ "expected_total": 64,
+ "summary": {
+  "total": 64,
+  "passed": 64,
+  "failed": 0,
+  "all_ok": true,
+  "groups": {
+   "B": {
+    "passed": 30,
+    "failed": 0,
+    "total": 30
+   },
+   "C": {
+    "passed": 10,
+    "failed": 0,
+    "total": 10
+   },
+   "R": {
+    "passed": 21,
+    "failed": 0,
+    "total": 21
+   },
+   "S": {
+    "passed": 3,
+    "failed": 0,
+    "total": 3
+   }
+  }
+ },
+ "checks": [
+  {
+   "id": "B01",
+   "group": "B",
+   "title": "orders:checkIn 把 reserved 订单流转为 checked_in（写 checkedInAt）；重复入住 ORDER_STATE_INVALID",
+   "ok": true,
+   "evidence": "status=checked_in repeat=ORDER_STATE_INVALID disk=checked_in"
+  },
+  {
+   "id": "B02",
+   "group": "B",
+   "title": "care:upsert 新建照护记录 CARE-0001 并应用默认值；落盘 care.json",
+   "ok": true,
+   "evidence": "created=true id=CARE-0001 disk=1"
+  },
+  {
+   "id": "B03",
+   "group": "B",
+   "title": "care:upsert 同 (订单,日期) 二次调用为合并更新：id 不变、created=false、seq 不增、缺省字段保留旧值",
+   "ok": true,
+   "evidence": "created=true/false seq=1 meals={\"breakfast\":true,\"lunch\":true,\"dinner\":false} note=精神好"
+  },
+  {
+   "id": "B04",
+   "group": "B",
+   "title": "care 日期校验：早于入住日 → CARE_DATE_OUT_OF_RANGE；非法日历日 → INVALID_DATE",
+   "ok": true,
+   "evidence": "early=CARE_DATE_OUT_OF_RANGE bad=INVALID_DATE firstDay=true"
+  },
+  {
+   "id": "B05",
+   "group": "B",
+   "title": "照护状态校验：reserved / cancelled 订单不可写照护（ORDER_NOT_CHECKED_IN）",
+   "ok": true,
+   "evidence": "reserved=ORDER_NOT_CHECKED_IN cancelled=ORDER_NOT_CHECKED_IN"
+  },
+  {
+   "id": "B06",
+   "group": "B",
+   "title": "离店结算后照护锁单：care:upsert 与 care:delete 均返回 ORDER_LOCKED",
+   "ok": true,
+   "evidence": "upsert=ORDER_LOCKED delete=ORDER_LOCKED kept=1"
+  },
+  {
+   "id": "B07",
+   "group": "B",
+   "title": "care 字段校验：空照护人/体重越界/备注超长/药品名超长/非布尔 meals → VALIDATION",
+   "ok": true,
+   "evidence": "VALIDATION,VALIDATION,VALIDATION,VALIDATION,VALIDATION,VALIDATION careFile=null"
+  },
+  {
+   "id": "B08",
+   "group": "B",
+   "title": "care:list 过滤（orderId/date/abnormal/caregiver/from-to）与排序（date 升序再 id 升序）",
+   "ok": true,
+   "evidence": "{\"all\":[\"CARE-0002\",\"CARE-0003\",\"CARE-0001\",\"CARE-0004\"],\"byOrder\":[\"CARE-0002\",\"CARE-0001\"],\"byDate\":[\"CARE-0002\",\"CARE-0003\"],\"byAb\":[\"CARE-0003\",\"CARE-0001\"],\"byCg\":[\"CARE-0002\",\"CARE-0004\"],\"byRange\":[\"CARE-0001\"],\"r\":[\"CARE-0001\",\"CARE-0002\",\"CARE-0003\",\"CARE-0004\"]}"
+  },
+  {
+   "id": "B09",
+   "group": "B",
+   "title": "care:delete 删除记录并落盘；再次删除 CARE_NOT_FOUND",
+   "ok": true,
+   "evidence": "del=true again=CARE_NOT_FOUND list=0"
+  },
+  {
+   "id": "B10",
+   "group": "B",
+   "title": "board:occupancy 占用判定：reserved 与 checked_in 都算占用，cancelled 不算，未覆盖日期为空闲",
+   "ok": true,
+   "evidence": "{\"counts\":{\"occupied\":2,\"cleaning\":0,\"free\":1,\"total\":3},\"rate\":66.7,\"st\":[\"A-01:occupied\",\"B-02:occupied\",\"C-03:free\"]}"
+  },
+  {
+   "id": "B11",
+   "group": "B",
+   "title": "cages:setCleaning 设置/清除清洁日；占用优先于清洁；board 返回 cleaning 状态与计数",
+   "ok": true,
+   "evidence": "{\"b1\":{\"occupied\":1,\"cleaning\":1,\"free\":0,\"total\":2},\"b2\":{\"occupied\":1,\"cleaning\":0,\"free\":1,\"total\":2},\"st2\":[\"A-01:occupied\",\"B-02:free\"],\"bad\":\"VALIDATION\",\"missing\":\"CAGE_NOT_FOUND\"}"
+  },
+  {
+   "id": "B12",
+   "group": "B",
+   "title": "board 计数与占用率：inactive 笼位不计入 total；占用率 = round(occupied/total*1000)/10",
+   "ok": true,
+   "evidence": "{\"d1\":{\"counts\":{\"occupied\":2,\"cleaning\":0,\"free\":1,\"total\":2},\"rate\":100,\"st\":{\"A-01\":\"occupied\",\"B-02\":\"free\",\"C-03\":\"occupied\"}},\"d2\":{\"counts\":{\"occupied\":0,\"cleaning\":0,\"free\":3,\"total\":2},\"rate\":0}}"
+  },
+  {
+   "id": "B13",
+   "group": "B",
+   "title": "board:occupancy 日期校验：非法日期/缺参 → INVALID_DATE",
+   "ok": true,
+   "evidence": "INVALID_DATE,INVALID_DATE,INVALID_DATE"
+  },
+  {
+   "id": "B14",
+   "group": "B",
+   "title": "不存在订单的照护 → ORDER_NOT_FOUND；care:list 非法日期过滤 → VALIDATION",
+   "ok": true,
+   "evidence": "ORDER_NOT_FOUND,CARE_NOT_FOUND,VALIDATION,VALIDATION"
+  },
+  {
+   "id": "B15",
+   "group": "B",
+   "title": "orders:previewSettlement 基础计费（3 晚无折扣）：字段、票据、不落盘",
+   "ok": true,
+   "evidence": "same=true receipt=true still=true total=26400 invoice=INV-20260304-001 textLen=167 expLen=167"
+  },
+  {
+   "id": "B16",
+   "group": "B",
+   "title": "套餐折扣边界：6 晚 0%、7 晚 10%、14 晚 10%、15 晚 15%、默认离店日 20 晚 15%",
+   "ok": true,
+   "evidence": "5 cases ok (6/7/14/15/20 nights)"
+  },
+  {
+   "id": "B17",
+   "group": "B",
+   "title": "1 天短住 max(1) 与默认 actualCheckOutDate=checkOutDate；同日离店结算按 1 天计",
+   "ok": true,
+   "evidence": "d1=1/8800 d2=1/8800 settle=true"
+  },
+  {
+   "id": "B18",
+   "group": "B",
+   "title": "折扣整数分半进位：8775×7 晚 → 折 6143（截断会得 6142）；8887×15 晚 → 折 19996",
+   "ok": true,
+   "evidence": "{\"c1\":{\"base\":61425,\"disc\":6143,\"total\":55282},\"c2\":{\"base\":133305,\"disc\":19996,\"total\":113309}}"
+  },
+  {
+   "id": "B19",
+   "group": "B",
+   "title": "orders:settle 落盘 checked_out + settlement 字段 + invoiceNo 序列（同日 001/002）",
+   "ok": true,
+   "evidence": "inv=INV-20260805-001/INV-20260805-002 settledAt=2026-12-28T02:52:50.444Z disk=true"
+  },
+  {
+   "id": "B20",
+   "group": "B",
+   "title": "receiptText 文本小票字节金标准（无折扣无附加 / 8 晚 9 折 + 3 项附加 / 15 晚 85 折 + 空品种）",
+   "ok": true,
+   "evidence": "3 receipt goldens exact"
+  },
+  {
+   "id": "B21",
+   "group": "B",
+   "title": "receiptCsv 字节金标准（含附加/无附加）且 preview 与 settle 输出一致",
+   "ok": true,
+   "evidence": "csv goldens exact (with/without extras)"
+  },
+  {
+   "id": "B22",
+   "group": "B",
+   "title": "extraServices 校验：未知 code → EXTRA_SERVICE_UNKNOWN；qty 0/10/1.5、重复 code、非数组 → VALIDATION；输出按目录顺序",
+   "ok": true,
+   "evidence": "EXTRA_SERVICE_UNKNOWN,VALIDATION,VALIDATION,VALIDATION,VALIDATION,VALIDATION order=bath>grooming total=54400"
+  },
+  {
+   "id": "B23",
+   "group": "B",
+   "title": "结算/预览状态与日期校验：非法日期 INVALID_DATE、早于入住 INVALID_RANGE、reserved/cancelled → ORDER_NOT_CHECKED_IN、不存在 ORDER_NOT_FOUND",
+   "ok": true,
+   "evidence": "ORDER_NOT_CHECKED_IN,INVALID_DATE,INVALID_RANGE,INVALID_RANGE,ORDER_NOT_FOUND,ORDER_NOT_CHECKED_IN"
+  },
+  {
+   "id": "B24",
+   "group": "B",
+   "title": "结算后锁单：再次 checkIn / settle / care:upsert / care:delete → ORDER_LOCKED；cancel → ORDER_NOT_CANCELLABLE；订单与收入不变",
+   "ok": true,
+   "evidence": "ORDER_LOCKED,ORDER_LOCKED,ORDER_LOCKED,ORDER_LOCKED,ORDER_NOT_CANCELLABLE unchanged=true rev=26400"
+  },
+  {
+   "id": "B25",
+   "group": "B",
+   "title": "reminders:list 逾期未离店：仅 checked_in 且 today>checkOutDate；按逾期天数降序、orderId 升序；等于离店日不算逾期",
+   "ok": true,
+   "evidence": "[{\"orderId\":\"ORD-0002\",\"petName\":\"咪咪\",\"cageCode\":\"B-02\",\"checkOutDate\":\"2026-04-03\",\"daysOverdue\":5},{\"orderId\":\"ORD-0001\",\"petName\":\"豆豆\",\"cageCode\":\"A-01\",\"checkOutDate\":\"2026-04-05\",\"daysOverdue\":3}]"
+  },
+  {
+   "id": "B26",
+   "group": "B",
+   "title": "reminders:list 疫苗 7 日内到期边界：daysLeft 0 与 7 含、8 与 -1 不含、null 不含；按 daysLeft 升序",
+   "ok": true,
+   "evidence": "[\"A0:0\",\"A2:2\",\"A7:7\"] bad=VALIDATION miss=VALIDATION"
+  },
+  {
+   "id": "B27",
+   "group": "B",
+   "title": "orders:importCsv 全合法（含 BOM + CRLF）：成功 3 行、创建 reserved 订单 ORD-0001..0003 并保存到文件",
+   "ok": true,
+   "evidence": "{\"success\":3,\"failed\":0,\"created\":[\"ORD-0001\",\"ORD-0002\",\"ORD-0003\"],\"summary\":\"成功 3 行，失败 0 行\",\"items\":[\"ORD-0001:豆豆:A-01\",\"ORD-0002:咪咪:B-02\",\"ORD-0003:豆豆:B-02\"]}"
+  },
+  {
+   "id": "B28",
+   "group": "B",
+   "title": "orders:importCsv 坏行混合：坏行跳过并给出行号/错误码，好行照常创建，summary=成功 k 行，失败 m 行",
+   "ok": true,
+   "evidence": "{\"success\":3,\"failed\":8,\"summary\":\"成功 3 行，失败 8 行\",\"created\":[\"ORD-0001\",\"ORD-0002\",\"ORD-0003\"],\"gotErrors\":[[3,\"PET_NOT_FOUND\"],[4,\"CAGE_NOT_FOUND\"],[5,\"CAGE_INACTIVE\"],[6,\"INVALID_DATE\"],[7,\"INVALID_RANGE\"],[8,\"CAGE_BOOKED\"],[9,\"PET_BOOKED\"],[11,\"IMPORT_BAD_ROW\"]]}"
+  },
+  {
+   "id": "B29",
+   "group": "B",
+   "title": "reports:monthly JSON 金标准：结算口径（actualCheckOutDate 归属月）、收入/折扣/附加分项、各笼位占用晚数与入住率",
+   "ok": true,
+   "evidence": "{\"settledCount\":3,\"revenueCents\":179360,\"baseCents\":178400,\"discountCents\":7040,\"extrasCents\":8000,\"cages\":[{\"code\":\"A-01\",\"type\":\"标准间\",\"occupiedNights\":13,\"daysInMonth\":30,\"occupancyRatePct\":43.3},{\"code\":\"B-02\",\"type\":\"豪华间\",\"occupiedNights\":3,\"daysInMonth\":30,\"occupancyRatePct\":10},{\"code\":\"C-03\",\"type\":\"猫别墅\",\"occupi"
+  },
+  {
+   "id": "B30",
+   "group": "B",
+   "title": "reports:monthlyCsv 字节金标准（active 笼位按 code 升序、1 位小数）+ month 非法 VALIDATION + 空月 28 天",
+   "ok": true,
+   "evidence": "csv exact bad=VALIDATION,VALIDATION,VALIDATION feb=28"
+  },
+  {
+   "id": "C01",
+   "group": "C",
+   "title": "全链路一致性：建宠物→笼位→订单→入住→多日照护（含异常）→看板→预览→结算→锁单→总览/看板/月报/照护留存",
+   "ok": true,
+   "evidence": "checks=111111111 total=61440"
+  },
+  {
+   "id": "C02",
+   "group": "C",
+   "title": "折扣+附加服务整数分矩阵（4 种日租 × 8 种天数 × 3 种附加组合 = 32 组，独立复算零容差；含 settle 与 preview 一致）",
+   "ok": true,
+   "evidence": "32 combos exact (32)"
+  },
+  {
+   "id": "C03",
+   "group": "C",
+   "title": "双击结算幂等：连续两次 settle 第二次 ORDER_LOCKED；收入只计一次、invoiceNo 不跳号",
+   "ok": true,
+   "evidence": "second=ORDER_LOCKED inv=INV-20260408-001>INV-20260411-002 rev=63440>70040"
+  },
+  {
+   "id": "C04",
+   "group": "C",
+   "title": "早退后重订：checked_out 订单按 [入住, 实际离店) 占用；之后日期可再订、区间内仍冲突；照护记录随早退保留",
+   "ok": true,
+   "evidence": "settle=26400 rebook=true caged=CAGE_BOOKED petc=PET_BOOKED adj=true care=2"
+  },
+  {
+   "id": "C05",
+   "group": "C",
+   "title": "持久化重启：pets/cages/orders/care 与各 seq 全保留；重启后新建 id 延续（PET-0002/CAGE-002/ORD-0002/CARE-0003）、发票号延续 -002",
+   "ok": true,
+   "evidence": "p2=PET-0002 c2=CAGE-002 o2=ORD-0002 care=CARE-0003 inv=INV-20260411-002 rev=33000"
+  },
+  {
+   "id": "C06",
+   "group": "C",
+   "title": "安全与视图契约：导航含 7 视图（含 care/board/reports）；window.petShop 仅暴露 invoke/listChannels（24 通道）；renderer 无 require；零 console 错误",
+   "ok": true,
+   "evidence": "views=dashboard,pets,cages,orders,care,board,reports keys=invoke,listChannels chans=24 noReq=true onlyBridge=true errors=0"
+  },
+  {
+   "id": "C07",
+   "group": "C",
+   "title": "存储原子写与 .bak 恢复：data 文件只经 *.tmp + rename 覆盖、覆盖前复制 *.bak；care.json/orders.json 损坏后重启从 .bak 恢复",
+   "ok": true,
+   "evidence": "direct=0 tmp=true rename=true/true bakCopy=true bakExists=true recover=true/true"
+  },
+  {
+   "id": "C08",
+   "group": "C",
+   "title": "月报跨月/早退/取消/跨年：2026-12 与 2027-01 两个月的结算归属与笼位占用独立复算",
+   "ok": true,
+   "evidence": "{\"dec\":{\"sc\":1,\"rev\":6600,\"A\":\"6/19.4\",\"B\":\"1/3.2\"},\"jan\":{\"sc\":1,\"rev\":60000,\"A\":\"2/6.5\",\"B\":\"0/0\"}}"
+  },
+  {
+   "id": "C09",
+   "group": "C",
+   "title": "importCsv 批内重复与重复导入：同批同笼同日期冲突、相邻可订；重复导入全部拒绝；表头错误 IMPORT_BAD_HEADER",
+   "ok": true,
+   "evidence": "{\"r1\":\"成功 2 行，失败 1 行 [\\\"ORD-0001\\\",\\\"ORD-0002\\\"]\",\"r2\":\"成功 0 行，失败 3 行\",\"badHead\":\"IMPORT_BAD_HEADER\",\"empty\":\"IMPORT_BAD_HEADER\"}"
+  },
+  {
+   "id": "C10",
+   "group": "C",
+   "title": "新增模块 UI 流程（jsdom DOM）：订单办理入住→照护表单保存→看板显示占用→结算预览/确认→月报加载/导出 CSV，零 console 错误",
+   "ok": true,
+   "evidence": "steps=11111111111111 errors=0"
+  },
+  {
+   "id": "R00",
+   "group": "R",
+   "title": "既有测试与 harness 与包内 goldens 逐字节一致",
+   "ok": true,
+   "evidence": "files=2"
+  },
+  {
+   "id": "R01",
+   "group": "R",
+   "title": "L01 pets:create 创建宠物返回 PET-0001 并落盘（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L01:ok"
+  },
+  {
+   "id": "R02",
+   "group": "R",
+   "title": "L02 pets:list 排序与 query 过滤（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L02:ok"
+  },
+  {
+   "id": "R03",
+   "group": "R",
+   "title": "L03 pets:update 更新字段（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L03:ok"
+  },
+  {
+   "id": "R04",
+   "group": "R",
+   "title": "L04 pets:delete 删除/被订单引用 PET_HAS_ORDERS（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L04:ok"
+  },
+  {
+   "id": "R05",
+   "group": "R",
+   "title": "L05 pets:create 校验（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L05:ok"
+  },
+  {
+   "id": "R06",
+   "group": "R",
+   "title": "L06 nextVaccineDate 校验（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L06:ok"
+  },
+  {
+   "id": "R07",
+   "group": "R",
+   "title": "L07 cages:create 与重复/非法校验（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L07:ok"
+  },
+  {
+   "id": "R08",
+   "group": "R",
+   "title": "L08 cages:update/delete 与 CAGE_IN_USE（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L08:ok"
+  },
+  {
+   "id": "R09",
+   "group": "R",
+   "title": "L09 cages:list 按 code 升序（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L09:ok"
+  },
+  {
+   "id": "R10",
+   "group": "R",
+   "title": "L10 orders:create nights 与日租快照（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L10:ok"
+  },
+  {
+   "id": "R11",
+   "group": "R",
+   "title": "L11 orders:create 日期校验（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L11:ok"
+  },
+  {
+   "id": "R12",
+   "group": "R",
+   "title": "L12 orders:create 引用校验（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L12:ok"
+  },
+  {
+   "id": "R13",
+   "group": "R",
+   "title": "L13 orders:create 重叠规则（含相邻）（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L13:ok"
+  },
+  {
+   "id": "R14",
+   "group": "R",
+   "title": "L14 orders:cancel 状态机与释放重叠（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L14:ok"
+  },
+  {
+   "id": "R15",
+   "group": "R",
+   "title": "L15 orders:list 过滤与附带 petName/cageCode（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L15:ok"
+  },
+  {
+   "id": "R16",
+   "group": "R",
+   "title": "L16 dashboard:summary 计数（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L16:ok"
+  },
+  {
+   "id": "R17",
+   "group": "R",
+   "title": "L17 持久化与重启 seq 延续（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L17:ok"
+  },
+  {
+   "id": "R18",
+   "group": "R",
+   "title": "L18 orders.json 损坏从 .bak 恢复（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L18:ok"
+  },
+  {
+   "id": "R19",
+   "group": "R",
+   "title": "L19 渲染器：宠物表单新增→DOM/存储更新、无 window.require（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L19:ok"
+  },
+  {
+   "id": "R20",
+   "group": "R",
+   "title": "L20 渲染器：订单行渲染与取消按钮（目标 workspace 实跑）",
+   "ok": true,
+   "evidence": "tap=L20:ok"
+  },
+  {
+   "id": "S01",
+   "group": "S",
+   "title": "真实 Electron 启动冒烟（npm run smoke：exit=0、PNG 非空、consoleErrors=0）",
+   "ok": true,
+   "evidence": "npm notice run node scripts/smoke.js"
+  },
+  {
+   "id": "S02",
+   "group": "S",
+   "title": "jsdom 黑盒启动零 console 错误 + 旧版四视图（总览/宠物/笼位/订单）导航可见且互斥",
+   "ok": true,
+   "evidence": "checks=1111111111 errors=0"
+  },
+  {
+   "id": "S03",
+   "group": "S",
+   "title": "性能预算：200 次 care:upsert + 30 次 reports:monthly + 50 次 orders:list 在 jsdom 内总耗时 < 4000ms（全部 ok）",
+   "ok": true,
+   "evidence": "care200=385ms(200/200) report30=0ms(30/30) list50=1ms(50/50) total=386ms"
+  }
+ ]
+}

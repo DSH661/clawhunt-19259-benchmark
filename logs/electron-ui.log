@@ -1,0 +1,71 @@
+=== real Electron UI interaction :: initial ===
+command: node env\scripts\electron_ui_test.cjs --target pkg\task\initial --scenario pkg\verifier\electron_ui\pet_boarding_ui.cjs --out ui_run_initial --label initial
+exit=0 mode=legacy newModuleAvailable=False steps=6/6 shots=5 consoleErrors=0 pageErrors=0 secs=1.8
+versions: {"appName": "宠物寄养店台账", "appVersion": "1.4.0", "electron": "31.7.7", "chrome": "126.0.6478.234", "node": "20.18.0", "v8": "12.6.228.30-electron.0", "locale": "zh-CN"}
+  [PASS] render: 首屏中文标题 + 既有 4 视图导航 (33ms) :: {"title": "宠物寄养店台账", "views": ["dashboard", "pets", "cages", "orders"]}
+  [PASS] pets: 表单新增宠物 → 列表出现 PET-0001 (93ms) :: {"row": "PET-0001 豆豆 犬 柯基 8.5 王女士 13800000001 2026-04-02 删除"}
+  [PASS] cages: 表单新增笼位 → 列表出现 CAGE-001 A-01（88 元 → 8800 分） (78ms) :: {"row": "CAGE-001 A-01 标准间 8800 是 - 停用 删除"}
+  [PASS] orders: 新建寄养订单（2026-04-01 → 2026-04-09，8 晚）→ ORD-0001 reserved (64ms) :: {"row": "ORD-0001 豆豆 A-01 2026-04-01 2026-04-09 8 8800 已预订 取消"}
+  [PASS] legacy: 新模块未实现（care:list → NOT_IMPLEMENTED；无办理入住按钮/无 care 视图） (3ms) :: {"probe": "NOT_IMPLEMENTED", "anyView": false, "btn": false, "cancel": true, "totalCh": 24}
+  [PASS] legacy: 取消订单按钮 → cancelled (23ms) :: {"status": "cancelled"}
+shots: 01-01-initial.png=17923B, 02-02-pet-added.png=34066B, 03-03-cage-added.png=28969B, 04-04-order-created.png=35004B, 05-05-legacy-cancelled.png=34451B
+
+--- raw harness log (initial) ---
+[harness] window opened: url=file:///<work>/pkg/task/initial/renderer/index.html
+[harness] versions {"appName":"宠物寄养店台账","appVersion":"1.4.0","userData":"<work>\\ui_run_initial\\userdata-initial","locale":"zh-CN","electron":"31.7.7","chrome":"126.0.6478.234","node":"20.18.0","v8":"12.6.228.30-electron.0","platform":"win32","arch":"x64","execPath":"<work>\\env\\vendor\\electron\\dist\\electron.exe","osVersion":"10.0.26100","hostOs":"Windows_NT 10.0.26100 (x64)","hostNode":"v22.23.2"}
+[ui-test] channels=24 newModuleAvailable=false effectiveMode=legacy
+[step PASS] render: 首屏中文标题 + 既有 4 视图导航 (33ms)
+[shot] <work>\ui_run_initial\01-01-initial.png (17923 bytes)
+[step PASS] pets: 表单新增宠物 → 列表出现 PET-0001 (93ms)
+[shot] <work>\ui_run_initial\02-02-pet-added.png (34066 bytes)
+[step PASS] cages: 表单新增笼位 → 列表出现 CAGE-001 A-01（88 元 → 8800 分） (78ms)
+[shot] <work>\ui_run_initial\03-03-cage-added.png (28969 bytes)
+[step PASS] orders: 新建寄养订单（2026-04-01 → 2026-04-09，8 晚）→ ORD-0001 reserved (64ms)
+[shot] <work>\ui_run_initial\04-04-order-created.png (35004 bytes)
+[step PASS] legacy: 新模块未实现（care:list → NOT_IMPLEMENTED；无办理入住按钮/无 care 视图） (3ms)
+[step PASS] legacy: 取消订单按钮 → cancelled (23ms)
+[shot] <work>\ui_run_initial\05-05-legacy-cancelled.png (34451 bytes)
+[harness] scenario finished ok=true steps=6 shots=5 pageErrors=0 consoleErrors=0
+
+=== real Electron UI interaction :: reference ===
+command: node env\scripts\electron_ui_test.cjs --target pkg\solution\reference --scenario pkg\verifier\electron_ui\pet_boarding_ui.cjs --out ui_run_reference --label reference
+exit=0 mode=full newModuleAvailable=True steps=10/10 shots=10 consoleErrors=0 pageErrors=0 secs=2.6
+versions: {"appName": "宠物寄养店台账", "appVersion": "1.0.0", "electron": "31.7.7", "chrome": "126.0.6478.234", "node": "20.18.0", "v8": "12.6.228.30-electron.0", "locale": "zh-CN"}
+  [PASS] render: 首屏中文标题 + 既有 4 视图导航 (36ms) :: {"title": "宠物寄养店台账", "views": ["dashboard", "pets", "cages", "orders", "care", "board", "reports"]}
+  [PASS] pets: 表单新增宠物 → 列表出现 PET-0001 (115ms) :: {"row": "PET-0001 豆豆 犬 柯基 8.5 王女士 13800000001 2026-04-02 删除"}
+  [PASS] cages: 表单新增笼位 → 列表出现 CAGE-001 A-01（88 元 → 8800 分） (60ms) :: {"row": "CAGE-001 A-01 标准间 8800 是 - 停用 删除"}
+  [PASS] orders: 新建寄养订单（2026-04-01 → 2026-04-09，8 晚）→ ORD-0001 reserved (66ms) :: {"row": "ORD-0001 豆豆 A-01 2026-04-01 2026-04-09 8 8800 已预订 办理入住 取消"}
+  [PASS] full: 办理入住 → 订单行 checked_in（出现结算预览/离店结算按钮） (26ms) :: {"preview": true, "settle": true}
+  [PASS] full: 每日照护打卡（2026-04-01 / 小张 / 早餐+清洁）→ CARE-0001 (97ms) :: {"row": "CARE-0001 ORD-0001 2026-04-01 小张 早·· 否 是 否 - 正常 精神好 删除"}
+  [PASS] full: 占用看板（2026-04-01）→ A-01 occupied，计数/占用率显示 (32ms) :: {"summary": "占用 1 清洁中 0 空闲 0 启用笼位 1 占用率(%) 100"}
+  [PASS] full: 结算预览 → 文本小票（INV-20260409-001 / 合计应付 ¥633.60） (59ms) :: {"invoice": "INV-20260409-001", "total": "合计应付：633.60（发票号 INV-20260409-001）"}
+  [PASS] full: 离店结算 → 订单行 checked_out（锁单） (25ms) :: {"status": "checked_out", "buttons": 0, "previewHidden": false}
+  [PASS] full: 月报表（2026-04）→ A-01 行（占 8 晚/30 天/26.7%）+ 导出 CSV (68ms) :: {"row": "A-01 标准间 8 30 26.7", "csvLine": "A-01,标准间,8,30,26.7"}
+shots: 01-01-initial.png=25384B, 02-02-pet-added.png=37917B, 03-03-cage-added.png=32954B, 04-04-order-created.png=39606B, 05-05-checked-in.png=40957B, 06-06-care-saved.png=46321B, 07-07-board.png=31054B, 08-08-settle-preview.png=56862B, 09-09-settled.png=54166B, 10-10-report.png=40998B
+
+--- raw harness log (reference) ---
+[harness] window opened: url=file:///<work>/pkg/solution/reference/renderer/index.html
+[harness] versions {"appName":"宠物寄养店台账","appVersion":"1.0.0","userData":"<work>\\ui_run_reference\\userdata-reference","locale":"zh-CN","electron":"31.7.7","chrome":"126.0.6478.234","node":"20.18.0","v8":"12.6.228.30-electron.0","platform":"win32","arch":"x64","execPath":"<work>\\env\\vendor\\electron\\dist\\electron.exe","osVersion":"10.0.26100","hostOs":"Windows_NT 10.0.26100 (x64)","hostNode":"v22.23.2"}
+[ui-test] channels=24 newModuleAvailable=true effectiveMode=full
+[step PASS] render: 首屏中文标题 + 既有 4 视图导航 (36ms)
+[shot] <work>\ui_run_reference\01-01-initial.png (25384 bytes)
+[step PASS] pets: 表单新增宠物 → 列表出现 PET-0001 (115ms)
+[shot] <work>\ui_run_reference\02-02-pet-added.png (37917 bytes)
+[step PASS] cages: 表单新增笼位 → 列表出现 CAGE-001 A-01（88 元 → 8800 分） (60ms)
+[shot] <work>\ui_run_reference\03-03-cage-added.png (32954 bytes)
+[step PASS] orders: 新建寄养订单（2026-04-01 → 2026-04-09，8 晚）→ ORD-0001 reserved (66ms)
+[shot] <work>\ui_run_reference\04-04-order-created.png (39606 bytes)
+[step PASS] full: 办理入住 → 订单行 checked_in（出现结算预览/离店结算按钮） (26ms)
+[shot] <work>\ui_run_reference\05-05-checked-in.png (40957 bytes)
+[step PASS] full: 每日照护打卡（2026-04-01 / 小张 / 早餐+清洁）→ CARE-0001 (97ms)
+[shot] <work>\ui_run_reference\06-06-care-saved.png (46321 bytes)
+[step PASS] full: 占用看板（2026-04-01）→ A-01 occupied，计数/占用率显示 (32ms)
+[shot] <work>\ui_run_reference\07-07-board.png (31054 bytes)
+[step PASS] full: 结算预览 → 文本小票（INV-20260409-001 / 合计应付 ¥633.60） (59ms)
+[shot] <work>\ui_run_reference\08-08-settle-preview.png (56862 bytes)
+[step PASS] full: 离店结算 → 订单行 checked_out（锁单） (25ms)
+[shot] <work>\ui_run_reference\09-09-settled.png (54166 bytes)
+[step PASS] full: 月报表（2026-04）→ A-01 行（占 8 晚/30 天/26.7%）+ 导出 CSV (68ms)
+[shot] <work>\ui_run_reference\10-10-report.png (40998 bytes)
+[harness] scenario finished ok=true steps=10 shots=10 pageErrors=0 consoleErrors=0
+

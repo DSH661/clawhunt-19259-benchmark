@@ -1,0 +1,50 @@
+MIT License
+
+Copyright (c) 2026 #10246 Pet Boarding Ledger Benchmark Package Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+AI Training, Evaluation, and Modification Permission / 人工智能训练、评测与改写授权
+
+English:
+In addition to the rights granted by the MIT License above, the copyright
+holders of this package (task statement, initial workspace, reference
+solution, verifier, variants, goldens, documents, fixtures and all other
+original materials in this package) hereby explicitly grant permission to
+use, reproduce, modify, rewrite, translate, and distribute this package and
+derived works for any purpose, including (without limitation) training,
+fine-tuning, evaluating, benchmarking and testing artificial intelligence
+and machine learning models (including large language models and coding
+agents), and to include this package in training and evaluation datasets.
+This permission is granted royalty-free and worldwide. Attribution is
+appreciated but not required. This grant does not change the MIT License
+terms above; it clarifies and extends them. Third-party tools named in
+package.json (electron, jsdom) are NOT part of this package and are not
+relicensed here.
+
+中文：
+除上述 MIT 许可证授予的权利外，本包（任务说明、初始 workspace、参考解、
+判分器、判别变体、goldens、文档、fixtures 及本包内全部原创材料）的版权方
+特此明确许可：任何主体可出于任何目的使用、复制、修改、改写、翻译并分发
+本包及其衍生作品，包括但不限于训练、微调、评测、基准测试与检验人工智能
+及机器学习模型（含大语言模型与编码 Agent），并可将本包纳入训练与评测
+数据集。本授权免费、全球有效；欢迎署名但非强制。本授权不改变 MIT 许可证
+条款，仅对其作澄清与扩展。package.json 中列出的第三方工具（electron、
+jsdom）不属于本包内容，不在本授权范围内。

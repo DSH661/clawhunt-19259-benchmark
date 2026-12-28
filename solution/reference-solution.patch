@@ -1,0 +1,1104 @@
+diff --git a/b/main/domain/billing.js b/main/domain/billing.js
+new file mode 100644
+index 0000000..4ba3415
+--- /dev/null
++++ b/main/domain/billing.js
+@@ -0,0 +1,142 @@
++/* main/domain/billing.js — 离店结算单（新模块 v2）：按天计费、套餐折扣（整数分半进位）、附加服务、锁单、文本小票与 CSV。 */
++'use strict';
++
++const C = require('../../shared/ipc-contract');
++const {
++  AppError, requireDate, diffDays, isPlainObject, requireString, deepCopy, nowIso, formatYuan,
++} = require('./common');
++
++const E = C.ERROR_CODES;
++const S = C.ORDER_STATUS;
++
++function discountRuleFor(days) {
++  for (const r of C.DISCOUNT_RULES) {
++    if (days >= r.minNights) return r;
++  }
++  return null;
++}
++
++/* extras 归一化：校验 code/qty/重复，返回按目录顺序排列的数组 [{code,qty}]。 */
++function normalizeExtras(extraServices) {
++  if (extraServices === undefined || extraServices === null) return [];
++  if (!Array.isArray(extraServices)) throw new AppError(E.VALIDATION, 'extraServices 必须为数组', { field: 'extraServices' });
++  const seen = new Map();
++  for (const item of extraServices) {
++    if (!isPlainObject(item)) throw new AppError(E.VALIDATION, 'extraServices 项必须为对象');
++    const code = item.code;
++    if (typeof code !== 'string' || !C.SERVICE_CATALOG[code]) {
++      throw new AppError(E.EXTRA_SERVICE_UNKNOWN, `未知附加服务: ${String(code)}`, { code });
++    }
++    const qty = item.qty;
++    if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > 9) {
++      throw new AppError(E.VALIDATION, `附加服务数量须为 1..9 的整数: ${code}`, { field: 'qty', code });
++    }
++    if (seen.has(code)) throw new AppError(E.VALIDATION, `附加服务重复: ${code}`, { field: 'extraServices', code });
++    seen.set(code, qty);
++  }
++  const out = [];
++  for (const code of C.SERVICE_ORDER) {
++    if (seen.has(code)) out.push({ code, qty: seen.get(code) });
++  }
++  return out;
++}
++
++function computeSettlement(order, { actualCheckOutDate, extras, settledCountAfter }) {
++  const outDate = actualCheckOutDate === undefined || actualCheckOutDate === null ? order.checkOutDate : actualCheckOutDate;
++  requireDate(outDate, 'actualCheckOutDate');
++  if (outDate < order.checkInDate) throw new AppError(E.INVALID_RANGE, '离店日期不得早于入住日期');
++  const days = Math.max(1, diffDays(order.checkInDate, outDate));
++  const dailyRateCents = order.dailyRateCents;
++  const baseCents = dailyRateCents * days;
++  const rule = discountRuleFor(days);
++  const discountPct = rule ? rule.pct : 0;
++  const discountLabel = rule ? rule.label : '无';
++  const discountCents = discountPct ? Math.floor((baseCents * discountPct + 50) / 100) : 0;
++  const extrasArr = extras.map((e) => {
++    const svc = C.SERVICE_CATALOG[e.code];
++    return { code: svc.code, name: svc.name, unitCents: svc.unitCents, qty: e.qty, amountCents: svc.unitCents * e.qty };
++  });
++  const extrasTotalCents = extrasArr.reduce((s, x) => s + x.amountCents, 0);
++  const totalCents = baseCents - discountCents + extrasTotalCents;
++  const invoiceNo = 'INV-' + outDate.replace(/-/g, '') + '-' + String(settledCountAfter).padStart(3, '0');
++  return {
++    days, dailyRateCents, baseCents, discountPct, discountLabel, discountCents,
++    extras: extrasArr, extrasTotalCents, totalCents, actualCheckOutDate: outDate, invoiceNo, settledAt: null,
++  };
++}
++
++function buildReceiptText(order, pet, cage, settlement) {
++  const lines = [];
++  lines.push('宠物寄养离店结算单');
++  lines.push('发票号：' + settlement.invoiceNo);
++  lines.push('订单：' + order.id + '  宠物：' + (pet ? pet.name : '') + '（' + (pet ? pet.species : '') + '/' + ((pet && pet.breed) || '-') + '）');
++  lines.push('笼位：' + (cage ? cage.code : '') + ' ' + (cage ? cage.type : '') + '  日租：' + formatYuan(settlement.dailyRateCents));
++  lines.push('入住：' + order.checkInDate + '  离店：' + settlement.actualCheckOutDate + '  天数：' + settlement.days + ' 晚');
++  lines.push('基础寄养费：' + formatYuan(settlement.baseCents));
++  lines.push('套餐折扣（' + settlement.discountLabel + '）：' + (settlement.discountCents > 0 ? '-' : '') + formatYuan(settlement.discountCents));
++  if (!settlement.extras.length) {
++    lines.push('附加服务：无');
++  } else {
++    lines.push('附加服务：');
++    for (const ex of settlement.extras) lines.push('  ' + ex.name + ' ×' + ex.qty + '：' + formatYuan(ex.amountCents));
++  }
++  lines.push('合计应付：' + formatYuan(settlement.totalCents));
++  return lines.join('\n') + '\n';
++}
++
++function buildReceiptCsv(settlement) {
++  const rows = ['item,qty,unitCents,amountCents'];
++  rows.push(['基础寄养费', settlement.days, settlement.dailyRateCents, settlement.baseCents].join(','));
++  if (settlement.discountCents > 0) {
++    rows.push(['套餐折扣(' + settlement.discountLabel + ')', 1, 0, '-' + settlement.discountCents].join(','));
++  }
++  for (const ex of settlement.extras) rows.push([ex.name, ex.qty, ex.unitCents, ex.amountCents].join(','));
++  rows.push(['合计', '', '', settlement.totalCents].join(','));
++  return rows.join('\n') + '\n';
++}
++
++function prepare(store, payload) {
++  if (!isPlainObject(payload)) throw new AppError(E.VALIDATION, 'payload 必须为对象');
++  const orderId = requireString(payload.orderId, 'orderId', { max: 40 });
++  const orders = store.get('orders');
++  const order = orders.items.find((x) => x.id === orderId);
++  if (!order) throw new AppError(E.ORDER_NOT_FOUND, `订单不存在: ${orderId}`);
++  if (order.status === S.CHECKED_OUT) throw new AppError(E.ORDER_LOCKED, '订单已离店结算，已锁单');
++  if (order.status !== S.CHECKED_IN) throw new AppError(E.ORDER_NOT_CHECKED_IN, `订单当前状态不可结算: ${order.status}`);
++  const extras = normalizeExtras(payload.extraServices);
++  const settledCount = orders.items.filter((o) => o.status === S.CHECKED_OUT).length;
++  const settlement = computeSettlement(order, { actualCheckOutDate: payload.actualCheckOutDate, extras, settledCountAfter: settledCount + 1 });
++  const pet = store.get('pets').items.find((p) => p.id === order.petId) || null;
++  const cage = store.get('cages').items.find((c) => c.id === order.cageId) || null;
++  return { order, settlement, pet, cage, orders };
++}
++
++function previewSettlement(store, payload) {
++  const { order, settlement, pet, cage } = prepare(store, payload);
++  return {
++    settlement: deepCopy(settlement),
++    receiptText: buildReceiptText(order, pet, cage, settlement),
++    receiptCsv: buildReceiptCsv(settlement),
++  };
++}
++
++function settleOrder(store, payload) {
++  const { order, settlement, pet, cage, orders } = prepare(store, payload);
++  const now = nowIso();
++  settlement.settledAt = now;
++  order.status = S.CHECKED_OUT;
++  order.settlement = deepCopy(settlement);
++  order.updatedAt = now;
++  store.save('orders', orders);
++  const petName = pet ? pet.name : '';
++  const cageCode = cage ? cage.code : '';
++  const view = Object.assign(deepCopy(order), { petName, cageCode, statusLabel: C.ORDER_STATUS_LABEL[order.status] || order.status });
++  return {
++    order: view,
++    settlement: deepCopy(settlement),
++    receiptText: buildReceiptText(order, pet, cage, settlement),
++    receiptCsv: buildReceiptCsv(settlement),
++  };
++}
++
++module.exports = { normalizeExtras, computeSettlement, buildReceiptText, buildReceiptCsv, previewSettlement, settleOrder };
+diff --git a/b/main/domain/board.js b/main/domain/board.js
+new file mode 100644
+index 0000000..6566068
+--- /dev/null
++++ b/main/domain/board.js
+@@ -0,0 +1,38 @@
++/* main/domain/board.js — 笼位占用看板（新模块 v1）。 */
++'use strict';
++
++const C = require('../../shared/ipc-contract');
++const { AppError, requireDate, isPlainObject } = require('./common');
++
++const E = C.ERROR_CODES;
++const S = C.ORDER_STATUS;
++
++function occupancy(store, payload) {
++  const p = isPlainObject(payload) ? payload : {};
++  requireDate(p.date, 'date');
++  const date = p.date;
++  const pets = store.get('pets').items;
++  const cages = store.get('cages').items.slice().sort((a, b) => (a.code === b.code ? a.id.localeCompare(b.id) : a.code.localeCompare(b.code)));
++  const orders = store.get('orders').items;
++  let occupied = 0, cleaning = 0, free = 0;
++  const rows = cages.map((cage) => {
++    const covering = orders
++      .filter((o) => o.cageId === cage.id && (o.status === S.RESERVED || o.status === S.CHECKED_IN) && o.checkInDate <= date && date < o.checkOutDate)
++      .sort((a, b) => a.id.localeCompare(b.id))[0] || null;
++    const isCleaning = cage.cleaningOn === date;
++    let status;
++    if (covering) { status = 'occupied'; occupied += 1; }
++    else if (isCleaning) { status = 'cleaning'; cleaning += 1; }
++    else { status = 'free'; free += 1; }
++    const pet = covering ? pets.find((x) => x.id === covering.petId) : null;
++    return {
++      cageId: cage.id, code: cage.code, type: cage.type, active: cage.active,
++      status, orderId: covering ? covering.id : null, petName: pet ? pet.name : null, cleaning: isCleaning,
++    };
++  });
++  const total = cages.filter((c) => c.active).length;
++  const occupancyRatePct = total ? Math.round((occupied / total) * 1000) / 10 : 0;
++  return { date, cages: rows, counts: { occupied, cleaning, free, total }, occupancyRatePct };
++}
++
++module.exports = { occupancy };
+diff --git a/main/domain/cages.js b/main/domain/cages.js
+index 062da69..7fc0b9c 100644
+--- a/main/domain/cages.js
++++ b/main/domain/cages.js
+@@ -1,4 +1,4 @@
+-/* main/domain/cages.js — 笼位管理（既有模块；新模块的清洁日 setCleaning 尚未实现）。 */
++/* main/domain/cages.js — 笼位管理（既有模块）。 */
+ 'use strict';
+ 
+ const C = require('../../shared/ipc-contract');
+@@ -77,4 +77,18 @@ function deleteCage(store, payload) {
+   return { id };
+ }
+ 
+-module.exports = { listCages, createCage, updateCage, deleteCage };
++function setCleaning(store, payload) {
++  if (!isPlainObject(payload)) throw new AppError(E.VALIDATION, 'payload 必须为对象');
++  const cageId = requireString(payload.cageId, 'cageId', { max: 40 });
++  const date = payload.date === undefined ? null : payload.date;
++  if (date !== null && !isValidDateStr(date)) throw new AppError(E.VALIDATION, 'date 须为合法日期（YYYY-MM-DD）或 null', { field: 'date' });
++  const data = store.get('cages');
++  const cage = data.items.find((x) => x.id === cageId);
++  if (!cage) throw new AppError(E.CAGE_NOT_FOUND, `笼位不存在: ${cageId}`);
++  cage.cleaningOn = date;
++  cage.updatedAt = nowIso();
++  store.save('cages', data);
++  return { cage: deepCopy(cage) };
++}
++
++module.exports = { listCages, createCage, updateCage, deleteCage, setCleaning };
+diff --git a/b/main/domain/care.js b/main/domain/care.js
+new file mode 100644
+index 0000000..89658cd
+--- /dev/null
++++ b/main/domain/care.js
+@@ -0,0 +1,131 @@
++/* main/domain/care.js — 每日照护记录（新模块 v1）：按 (订单, 日期) upsert、删除、筛选列表。 */
++'use strict';
++
++const C = require('../../shared/ipc-contract');
++const {
++  AppError, isValidDateStr, requireDate, isPlainObject, requireString, optionalString, requireBool,
++  deepCopy, nowIso, pad,
++} = require('./common');
++
++const E = C.ERROR_CODES;
++const S = C.ORDER_STATUS;
++
++function requireOrder(store, orderId) {
++  const order = store.get('orders').items.find((x) => x.id === orderId);
++  if (!order) throw new AppError(E.ORDER_NOT_FOUND, `订单不存在: ${orderId}`);
++  return order;
++}
++
++/* 只有 checked_in 可写照护；checked_out 一律 ORDER_LOCKED；其它 → ORDER_NOT_CHECKED_IN。 */
++function assertCareWritable(order) {
++  if (order.status === S.CHECKED_OUT) throw new AppError(E.ORDER_LOCKED, '订单已离店结算，已锁单');
++  if (order.status !== S.CHECKED_IN) throw new AppError(E.ORDER_NOT_CHECKED_IN, `订单当前状态不可录入照护: ${order.status}`);
++}
++
++function normalizeMeals(v, base) {
++  const out = Object.assign({ breakfast: false, lunch: false, dinner: false }, base || {});
++  if (v === undefined) return out;
++  if (!isPlainObject(v)) throw new AppError(E.VALIDATION, 'meals 必须为对象', { field: 'meals' });
++  for (const k of ['breakfast', 'lunch', 'dinner']) {
++    if (v[k] !== undefined) out[k] = requireBool(v[k], 'meals.' + k);
++  }
++  return out;
++}
++
++function normalizeMedication(v, base) {
++  const out = Object.assign({ given: false, name: '', dose: '' }, base || {});
++  if (v === undefined) return out;
++  if (!isPlainObject(v)) throw new AppError(E.VALIDATION, 'medication 必须为对象', { field: 'medication' });
++  if (v.given !== undefined) out.given = requireBool(v.given, 'medication.given');
++  if (v.name !== undefined) out.name = optionalString(v.name, 'medication.name', { max: 60, fallback: '' });
++  if (v.dose !== undefined) out.dose = optionalString(v.dose, 'medication.dose', { max: 60, fallback: '' });
++  return out;
++}
++
++function normalizeWeight(v, base) {
++  if (v === undefined) return base === undefined ? null : base;
++  if (v === null) return null;
++  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0.1 || v > 100) {
++    throw new AppError(E.VALIDATION, 'weightKg 须为 0.1..100 的数字或 null', { field: 'weightKg' });
++  }
++  return Math.round(v * 10) / 10;
++}
++
++function upsertCare(store, payload) {
++  if (!isPlainObject(payload)) throw new AppError(E.VALIDATION, 'payload 必须为对象');
++  const orderId = requireString(payload.orderId, 'orderId', { max: 40 });
++  const order = requireOrder(store, orderId);
++  assertCareWritable(order);
++  requireDate(payload.date, 'date');
++  if (payload.date < order.checkInDate) {
++    throw new AppError(E.CARE_DATE_OUT_OF_RANGE, `照护日期 ${payload.date} 早于入住日期 ${order.checkInDate}`, { checkInDate: order.checkInDate });
++  }
++  const caregiver = requireString(payload.caregiver, 'caregiver', { min: 1, max: 40 });
++  const data = store.get('care');
++  const existing = data.items.find((r) => r.orderId === orderId && r.date === payload.date);
++  const base = existing || null;
++  const note = payload.note === undefined ? (base ? base.note : '') : optionalString(payload.note, 'note', { max: 500, fallback: '' });
++  const fields = {
++    meals: normalizeMeals(payload.meals, base ? base.meals : null),
++    walk: payload.walk === undefined ? (base ? base.walk : false) : requireBool(payload.walk, 'walk'),
++    cleaning: payload.cleaning === undefined ? (base ? base.cleaning : false) : requireBool(payload.cleaning, 'cleaning'),
++    medication: normalizeMedication(payload.medication, base ? base.medication : null),
++    weightKg: normalizeWeight(payload.weightKg, base ? base.weightKg : null),
++    abnormal: payload.abnormal === undefined ? (base ? base.abnormal : false) : requireBool(payload.abnormal, 'abnormal'),
++    note,
++    caregiver,
++  };
++  const now = nowIso();
++  let record;
++  let created;
++  if (existing) {
++    Object.assign(existing, fields, { updatedAt: now });
++    record = existing;
++    created = false;
++  } else {
++    const seq = data.seq + 1;
++    record = Object.assign({ id: 'CARE-' + pad(seq, 4), orderId, date: payload.date }, fields, { recordedAt: now, updatedAt: now });
++    data.seq = seq;
++    data.items.push(record);
++    created = true;
++  }
++  store.save('care', data);
++  return { record: deepCopy(record), created };
++}
++
++function deleteCare(store, payload) {
++  if (!isPlainObject(payload)) throw new AppError(E.VALIDATION, 'payload 必须为对象');
++  const id = requireString(payload.id, 'id', { max: 40 });
++  const data = store.get('care');
++  const idx = data.items.findIndex((r) => r.id === id);
++  if (idx === -1) throw new AppError(E.CARE_NOT_FOUND, `照护记录不存在: ${id}`);
++  const record = data.items[idx];
++  const order = store.get('orders').items.find((o) => o.id === record.orderId);
++  if (order) assertCareWritable(order);
++  data.items.splice(idx, 1);
++  store.save('care', data);
++  return { id };
++}
++
++function listCare(store, payload) {
++  const p = isPlainObject(payload) ? payload : {};
++  for (const k of ['date', 'from', 'to']) {
++    if (p[k] !== undefined && p[k] !== null && p[k] !== '') {
++      if (!isValidDateStr(p[k])) throw new AppError(E.VALIDATION, `${k} 须为合法日期（YYYY-MM-DD）`, { field: k });
++    }
++  }
++  const items = store.get('care').items
++    .filter((r) => {
++      if (p.orderId && r.orderId !== p.orderId) return false;
++      if (p.date && r.date !== p.date) return false;
++      if (p.from && r.date < p.from) return false;
++      if (p.to && r.date > p.to) return false;
++      if (p.abnormal !== undefined && p.abnormal !== null && r.abnormal !== Boolean(p.abnormal)) return false;
++      if (p.caregiver && r.caregiver !== p.caregiver) return false;
++      return true;
++    })
++    .sort((a, b) => (a.date === b.date ? a.id.localeCompare(b.id) : a.date.localeCompare(b.date)));
++  return { items: deepCopy(items) };
++}
++
++module.exports = { upsertCare, deleteCare, listCare };
+diff --git a/b/main/domain/importCsv.js b/main/domain/importCsv.js
+new file mode 100644
+index 0000000..b5121c0
+--- /dev/null
++++ b/main/domain/importCsv.js
+@@ -0,0 +1,79 @@
++/* main/domain/importCsv.js — 批量导入寄养预约 CSV（新模块 v3）：坏行跳过并输出明细与「成功 k 行，失败 m 行」。 */
++'use strict';
++
++const C = require('../../shared/ipc-contract');
++const {
++  AppError, isValidDateStr, diffDays, isPlainObject, deepCopy, nowIso, pad,
++} = require('./common');
++const { occupiedRange, rangesOverlap } = require('./orders');
++
++const E = C.ERROR_CODES;
++const S = C.ORDER_STATUS;
++
++function failRow(row, code, message) {
++  return { row, code, message: message || code };
++}
++
++function importOrdersCsv(store, payload) {
++  if (!isPlainObject(payload) || typeof payload.csvText !== 'string') {
++    throw new AppError(E.VALIDATION, 'csvText 必须为字符串', { field: 'csvText' });
++  }
++  let text = payload.csvText;
++  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
++  const lines = text.split(/\r?\n/);
++  const header = (lines[0] || '').trim();
++  if (header !== C.IMPORT_CSV_HEADER_LINE) {
++    throw new AppError(E.IMPORT_BAD_HEADER, 'CSV 表头必须为 ' + C.IMPORT_CSV_HEADER_LINE, { expected: C.IMPORT_CSV_HEADER_LINE, got: header });
++  }
++  const pets = store.get('pets').items;
++  const cages = store.get('cages').items;
++  const orders = store.get('orders');
++  const errors = [];
++  const created = [];
++  let success = 0;
++  const accepted = []; // 本批已接受行的临时订单（用于批内重叠判断）
++
++  for (let i = 1; i < lines.length; i++) {
++    const raw = lines[i];
++    if (raw.trim() === '') continue;
++    const row = i + 1; // 文件物理行号（表头为第 1 行）
++    const cells = raw.split(',').map((s) => s.trim());
++    if (cells.length !== 5) {
++      errors.push(failRow(row, E.IMPORT_BAD_ROW, `列数应为 5，实际 ${cells.length}`));
++      continue;
++    }
++    const [petName, ownerPhone, cageCode, checkInDate, checkOutDate] = cells;
++    const pet = pets.find((x) => x.name === petName && x.ownerPhone === ownerPhone);
++    if (!pet) { errors.push(failRow(row, E.PET_NOT_FOUND, `宠物不存在: ${petName}/${ownerPhone}`)); continue; }
++    const cage = cages.find((x) => x.code === cageCode);
++    if (!cage) { errors.push(failRow(row, E.CAGE_NOT_FOUND, `笼位不存在: ${cageCode}`)); continue; }
++    if (!cage.active) { errors.push(failRow(row, E.CAGE_INACTIVE, `笼位已停用: ${cageCode}`)); continue; }
++    if (!isValidDateStr(checkInDate) || !isValidDateStr(checkOutDate)) { errors.push(failRow(row, E.INVALID_DATE, `日期非法: ${checkInDate}~${checkOutDate}`)); continue; }
++    if (!(checkOutDate > checkInDate)) { errors.push(failRow(row, E.INVALID_RANGE, `离店日期必须晚于入住日期: ${checkInDate}~${checkOutDate}`)); continue; }
++    let conflict = null;
++    for (const o of orders.items.concat(accepted)) {
++      const r = occupiedRange(o);
++      if (!r) continue;
++      if (o.cageId === cage.id && rangesOverlap(checkInDate, checkOutDate, r[0], r[1])) { conflict = { code: E.CAGE_BOOKED, message: `笼位 ${cageCode} 已被 ${o.id} 占用` }; break; }
++      if (o.petId === pet.id && rangesOverlap(checkInDate, checkOutDate, r[0], r[1])) { conflict = { code: E.PET_BOOKED, message: `宠物 ${petName} 已被 ${o.id} 占用` }; break; }
++    }
++    if (conflict) { errors.push(failRow(row, conflict.code, conflict.message)); continue; }
++    const seq = orders.seq + 1;
++    const now = nowIso();
++    const order = {
++      id: 'ORD-' + pad(seq, 4), petId: pet.id, cageId: cage.id, checkInDate, checkOutDate,
++      status: S.RESERVED, dailyRateCents: cage.dailyRateCents, nights: diffDays(checkInDate, checkOutDate),
++      createdAt: now, updatedAt: now,
++    };
++    orders.seq = seq;
++    orders.items.push(order);
++    accepted.push(order);
++    created.push(order.id);
++    success += 1;
++  }
++  if (success > 0) store.save('orders', orders);
++  const failed = errors.length;
++  return { success, failed, created, errors, summary: `成功 ${success} 行，失败 ${failed} 行` };
++}
++
++module.exports = { importOrdersCsv };
+diff --git a/main/domain/orders.js b/main/domain/orders.js
+index a78c744..ca419da 100644
+--- a/main/domain/orders.js
++++ b/main/domain/orders.js
+@@ -1,4 +1,4 @@
+-/* main/domain/orders.js — 寄养订单：创建/取消/列表（既有模块；办理入住/结算属于待开发新模块）。 */
++/* main/domain/orders.js — 寄养订单：创建/取消/列表（既有）+ 办理入住（新模块 v1）。 */
+ 'use strict';
+ 
+ const C = require('../../shared/ipc-contract');
+@@ -118,7 +118,23 @@ function cancelOrder(store, payload) {
+   return { order: orderView(store, order) };
+ }
+ 
++function checkInOrder(store, payload) {
++  if (!isPlainObject(payload)) throw new AppError(E.VALIDATION, 'payload 必须为对象');
++  const id = requireString(payload.id, 'id', { max: 40 });
++  const orders = store.get('orders');
++  const order = orders.items.find((x) => x.id === id);
++  if (!order) throw new AppError(E.ORDER_NOT_FOUND, `订单不存在: ${id}`);
++  if (order.status === S.CHECKED_OUT) throw new AppError(E.ORDER_LOCKED, '订单已离店结算，已锁单');
++  if (order.status !== S.RESERVED) throw new AppError(E.ORDER_STATE_INVALID, `当前状态不可办理入住: ${order.status}`);
++  const now = nowIso();
++  order.status = S.CHECKED_IN;
++  order.checkedInAt = now;
++  order.updatedAt = now;
++  store.save('orders', orders);
++  return { order: orderView(store, order) };
++}
++
+ module.exports = {
+   enrich, orderView, occupiedRange, rangesOverlap,
+-  listOrders, createOrder, cancelOrder,
++  listOrders, createOrder, cancelOrder, checkInOrder,
+ };
+diff --git a/b/main/domain/reminders.js b/main/domain/reminders.js
+new file mode 100644
+index 0000000..5a307ff
+--- /dev/null
++++ b/main/domain/reminders.js
+@@ -0,0 +1,40 @@
++/* main/domain/reminders.js — 提醒（新模块 v3）：逾期未离店与疫苗 7 日内到期。 */
++'use strict';
++
++const C = require('../../shared/ipc-contract');
++const { AppError, isValidDateStr, diffDays, isPlainObject } = require('./common');
++
++const E = C.ERROR_CODES;
++const S = C.ORDER_STATUS;
++
++function listReminders(store, payload) {
++  const p = isPlainObject(payload) ? payload : {};
++  if (!isValidDateStr(p.today)) {
++    throw new AppError(E.VALIDATION, 'today 须为合法日期（YYYY-MM-DD）', { field: 'today' });
++  }
++  const today = p.today;
++  const pets = store.get('pets').items;
++  const cages = store.get('cages').items;
++  const overdue = store.get('orders').items
++    .filter((o) => o.status === S.CHECKED_IN && today > o.checkOutDate)
++    .map((o) => {
++      const pet = pets.find((x) => x.id === o.petId);
++      const cage = cages.find((x) => x.id === o.cageId);
++      return {
++        orderId: o.id,
++        petName: pet ? pet.name : '',
++        cageCode: cage ? cage.code : '',
++        checkOutDate: o.checkOutDate,
++        daysOverdue: diffDays(o.checkOutDate, today),
++      };
++    })
++    .sort((a, b) => (b.daysOverdue - a.daysOverdue) || a.orderId.localeCompare(b.orderId));
++  const vaccineDue = pets
++    .filter((pet) => typeof pet.nextVaccineDate === 'string' && isValidDateStr(pet.nextVaccineDate))
++    .map((pet) => ({ petId: pet.id, petName: pet.name, nextVaccineDate: pet.nextVaccineDate, daysLeft: diffDays(today, pet.nextVaccineDate) }))
++    .filter((x) => x.daysLeft >= 0 && x.daysLeft <= 7)
++    .sort((a, b) => (a.daysLeft - b.daysLeft) || a.petId.localeCompare(b.petId));
++  return { today, overdue, vaccineDue, counts: { overdue: overdue.length, vaccineDue: vaccineDue.length } };
++}
++
++module.exports = { listReminders };
+diff --git a/b/main/domain/reports.js b/main/domain/reports.js
+new file mode 100644
+index 0000000..95cbac5
+--- /dev/null
++++ b/main/domain/reports.js
+@@ -0,0 +1,66 @@
++/* main/domain/reports.js — 月统计报表（新模块 v3）：寄养单数/收入合计/各笼位入住率，JSON + CSV。 */
++'use strict';
++
++const C = require('../../shared/ipc-contract');
++const { AppError, isPlainObject, pad } = require('./common');
++
++const E = C.ERROR_CODES;
++const S = C.ORDER_STATUS;
++const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
++
++function dayList(year, mon) {
++  const daysInMonth = new Date(Date.UTC(year, mon, 0)).getUTCDate();
++  const out = [];
++  for (let d = 1; d <= daysInMonth; d++) out.push(`${year}-${pad(mon, 2)}-${pad(d, 2)}`);
++  return out;
++}
++
++function monthly(store, payload) {
++  const p = isPlainObject(payload) ? payload : {};
++  if (typeof p.month !== 'string' || !MONTH_RE.test(p.month)) {
++    throw new AppError(E.VALIDATION, 'month 须为 YYYY-MM 格式', { field: 'month' });
++  }
++  const month = p.month;
++  const year = Number(month.slice(0, 4)), mon = Number(month.slice(5, 7));
++  const days = dayList(year, mon);
++  const daysInMonth = days.length;
++  const orders = store.get('orders').items;
++  const settled = orders.filter((o) => o.status === S.CHECKED_OUT && o.settlement && String(o.settlement.actualCheckOutDate).slice(0, 7) === month);
++  const sum = (arr, fn) => arr.reduce((s, x) => s + fn(x), 0);
++  const revenueCents = sum(settled, (o) => o.settlement.totalCents);
++  const baseCents = sum(settled, (o) => o.settlement.baseCents);
++  const discountCents = sum(settled, (o) => o.settlement.discountCents);
++  const extrasCents = sum(settled, (o) => o.settlement.extrasTotalCents);
++
++  const cages = store.get('cages').items
++    .filter((c) => c.active)
++    .slice()
++    .sort((a, b) => (a.code === b.code ? a.id.localeCompare(b.id) : a.code.localeCompare(b.code)))
++    .map((cage) => {
++      let occupiedNights = 0;
++      for (const o of orders) {
++        if (o.cageId !== cage.id || o.status === S.CANCELLED) continue;
++        const end = o.status === S.CHECKED_OUT && o.settlement ? o.settlement.actualCheckOutDate : o.checkOutDate;
++        for (const d of days) {
++          if (o.checkInDate <= d && d < end) occupiedNights += 1;
++        }
++      }
++      return {
++        cageId: cage.id, code: cage.code, type: cage.type, occupiedNights, daysInMonth,
++        occupancyRatePct: Math.round((occupiedNights / daysInMonth) * 1000) / 10,
++      };
++    });
++
++  return { month, settledCount: settled.length, revenueCents, baseCents, discountCents, extrasCents, cages };
++}
++
++function monthlyCsv(store, payload) {
++  const rep = monthly(store, payload);
++  const lines = ['cageCode,cageType,occupiedNights,daysInMonth,occupancyRatePct'];
++  for (const c of rep.cages) {
++    lines.push([c.code, c.type, c.occupiedNights, c.daysInMonth, c.occupancyRatePct.toFixed(1)].join(','));
++  }
++  return { month: rep.month, csv: lines.join('\n') + '\n' };
++}
++
++module.exports = { monthly, monthlyCsv };
+diff --git a/main/ipc/register.js b/main/ipc/register.js
+index e89c1af..e211e20 100644
+--- a/main/ipc/register.js
++++ b/main/ipc/register.js
+@@ -1,4 +1,6 @@
+-/* main/ipc/register.js — IPC 注册表（initial：既有 12 通道；新模块 12 通道尚未注册 handler，preload 会返回 NOT_IMPLEMENTED）。 */
++/* main/ipc/register.js — IPC 注册表（reference 完整版：既有 12 通道 + 新模块 12 通道）。
++ * 统一信封：成功 {ok:true,data}；领域错误 {ok:false,error:{code,message,details?}}（不跨桥抛异常）。
++ */
+ 'use strict';
+ 
+ const { ipcMain } = require('electron');
+@@ -7,11 +9,18 @@ const summary = require('../domain/summary');
+ const pets = require('../domain/pets');
+ const cages = require('../domain/cages');
+ const orders = require('../domain/orders');
++const care = require('../domain/care');
++const board = require('../domain/board');
++const billing = require('../domain/billing');
++const reminders = require('../domain/reminders');
++const importCsv = require('../domain/importCsv');
++const reports = require('../domain/reports');
+ 
+ const CH = C.CHANNELS;
+ 
+ function createPetShopIpc({ store, windows }) {
+   const table = {
++    // ---- 既有 ----
+     [CH.DASHBOARD_SUMMARY]: () => summary.dashboardSummary(store),
+     [CH.PETS_LIST]: (p) => pets.listPets(store, p),
+     [CH.PETS_CREATE]: (p) => pets.createPet(store, p),
+@@ -24,6 +33,21 @@ function createPetShopIpc({ store, windows }) {
+     [CH.ORDERS_LIST]: (p) => orders.listOrders(store, p),
+     [CH.ORDERS_CREATE]: (p) => orders.createOrder(store, p),
+     [CH.ORDERS_CANCEL]: (p) => orders.cancelOrder(store, p),
++    // ---- 新模块 v1 ----
++    [CH.CAGES_SET_CLEANING]: (p) => cages.setCleaning(store, p),
++    [CH.ORDERS_CHECK_IN]: (p) => orders.checkInOrder(store, p),
++    [CH.CARE_LIST]: (p) => care.listCare(store, p),
++    [CH.CARE_UPSERT]: (p) => care.upsertCare(store, p),
++    [CH.CARE_DELETE]: (p) => care.deleteCare(store, p),
++    [CH.BOARD_OCCUPANCY]: (p) => board.occupancy(store, p),
++    // ---- 新模块 v2 ----
++    [CH.ORDERS_PREVIEW_SETTLEMENT]: (p) => billing.previewSettlement(store, p),
++    [CH.ORDERS_SETTLE]: (p) => billing.settleOrder(store, p),
++    // ---- 新模块 v3 ----
++    [CH.REMINDERS_LIST]: (p) => reminders.listReminders(store, p),
++    [CH.ORDERS_IMPORT_CSV]: (p) => importCsv.importOrdersCsv(store, p),
++    [CH.REPORTS_MONTHLY]: (p) => reports.monthly(store, p),
++    [CH.REPORTS_MONTHLY_CSV]: (p) => reports.monthlyCsv(store, p),
+   };
+ 
+   function register() {
+diff --git a/package-lock.json b/package-lock.json
+index 1807419..1abab53 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "pet-boarding",
+-  "version": "1.4.0",
++  "version": "1.0.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "pet-boarding",
+-      "version": "1.4.0",
++      "version": "1.0.0",
+       "devDependencies": {
+         "electron": "31.7.7",
+         "jsdom": "24.1.3"
+diff --git a/package.json b/package.json
+index ffb9248..82a4450 100644
+--- a/package.json
++++ b/package.json
+@@ -1,8 +1,8 @@
+ {
+   "name": "pet-boarding",
+   "productName": "宠物寄养店台账",
+-  "version": "1.4.0",
+-  "description": "宠物寄养店台账（既有系统：宠物档案 / 笼位管理 / 寄养订单创建与取消；「寄养订单与每日照护」新模块待开发）",
++  "version": "1.0.0",
++  "description": "宠物寄养店台账（参考解：既有宠物/笼位/订单 + 寄养订单与每日照护新模块：入住/照护打卡/占用看板/离店结算/提醒/CSV 导入/月报表）",
+   "main": "main.js",
+   "private": true,
+   "petShop": {
+diff --git a/renderer/app.js b/renderer/app.js
+index d22a733..83122da 100644
+--- a/renderer/app.js
++++ b/renderer/app.js
+@@ -1,5 +1,5 @@
+-/* renderer/app.js — 宠物寄养店台账（initial 既有系统：总览 / 宠物档案 / 笼位管理 / 寄养订单创建与取消）。
+- * 只通过 window.petShop.invoke 通信；无 Node/require/fs 依赖。新模块（每日照护/占用看板/离店结算/提醒/导入/月报）待开发。
++/* renderer/app.js — 宠物寄养店台账（reference 完整版：既有 4 视图 + 新模块 每日照护 / 占用看板 / 月报表 + 入住/结算/提醒）。
++ * 只通过 window.petShop.invoke 通信；无 Node/require/fs 依赖。
+  */
+ (function () {
+   'use strict';
+@@ -12,12 +12,19 @@
+       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+     });
+   }
++  function pad(n) { return String(n).padStart(2, '0'); }
++  function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
++  function currentMonth() { return todayStr().slice(0, 7); }
+   function fen(yuan) { return Math.round(Number(yuan) * 100); }
++  function yuan(cents) { return (cents / 100).toFixed(2); }
+ 
+   var STATUS_LABEL = { reserved: '已预订', checked_in: '入住中', checked_out: '已离店', cancelled: '已取消' };
+   var SPECIES_LABEL = { dog: '犬', cat: '猫', other: '其他' };
+ 
+-  var state = { view: 'dashboard', pets: [], cages: [], orders: [], summary: null };
++  var state = {
++    view: 'dashboard', pets: [], cages: [], orders: [], care: [], board: null, report: null, reminders: null,
++    careFilter: { date: '', abnormal: false }, lastSettlement: null,
++  };
+ 
+   function invoke(ch, payload) {
+     if (!window.petShop || typeof window.petShop.invoke !== 'function') {
+@@ -36,6 +43,7 @@
+     toast('[' + e.code + '] ' + e.message, true);
+   }
+ 
++  /* ---------------- 数据加载 ---------------- */
+   function loadPets() {
+     var q = ($('#pet-search') && $('#pet-search').value || '').trim();
+     return invoke('pets:list', q ? { query: q } : {}).then(function (res) {
+@@ -54,7 +62,33 @@
+       if (res && res.ok) state.orders = res.data.items || []; else showErr(res);
+     });
+   }
++  function loadReminders() {
++    return invoke('reminders:list', { today: todayStr() }).then(function (res) {
++      if (res && res.ok) state.reminders = res.data; else state.reminders = null;
++    });
++  }
++  function loadCare() {
++    var payload = {};
++    if (state.careFilter.date) payload.date = state.careFilter.date;
++    if (state.careFilter.abnormal) payload.abnormal = true;
++    return invoke('care:list', payload).then(function (res) {
++      if (res && res.ok) state.care = res.data.items || []; else showErr(res);
++    });
++  }
++  function loadBoard() {
++    var date = ($('#board-date') && $('#board-date').value) || todayStr();
++    return invoke('board:occupancy', { date: date }).then(function (res) {
++      if (res && res.ok) state.board = res.data; else showErr(res);
++    });
++  }
++  function loadReport() {
++    var month = ($('#report-month') && $('#report-month').value) || currentMonth();
++    return invoke('reports:monthly', { month: month }).then(function (res) {
++      if (res && res.ok) state.report = res.data; else showErr(res);
++    });
++  }
+ 
++  /* ---------------- 渲染 ---------------- */
+   function renderSummary() {
+     var box = $('#summary-cards');
+     if (!box) return;
+@@ -67,6 +101,29 @@
+       return '<div class="card" data-summary="' + c[0] + '"><div class="k">' + esc(c[1]) + '</div><div class="v">' + esc(c[2]) + '</div></div>';
+     }).join('');
+   }
++  function renderReminders() {
++    var badges = $('#reminder-badges');
++    var box = $('#dashboard-reminders');
++    var r = state.reminders;
++    if (badges) {
++      if (!r) badges.innerHTML = '';
++      else badges.innerHTML =
++        '<span class="badge ' + (r.counts.overdue > 0 ? 'bad' : '') + '" data-badge="overdue">逾期未离店 ' + esc(r.counts.overdue) + '</span>' +
++        '<span class="badge ' + (r.counts.vaccineDue > 0 ? 'warn' : '') + '" data-badge="vaccineDue">疫苗 7 日内到期 ' + esc(r.counts.vaccineDue) + '</span>';
++    }
++    if (box) {
++      if (!r) { box.innerHTML = '<h3>提醒</h3><div class="muted">提醒不可用</div>'; return; }
++      var html = '<h3>提醒（' + esc(r.today) + '）</h3>';
++      if (!r.overdue.length && !r.vaccineDue.length) html += '<div class="muted">今日无逾期与疫苗到期提醒</div>';
++      r.overdue.forEach(function (o) {
++        html += '<div class="reminder-row" data-reminder="overdue" data-order-id="' + esc(o.orderId) + '">逾期未离店：' + esc(o.petName) + '（' + esc(o.orderId) + '，笼位 ' + esc(o.cageCode) + '，应离店 ' + esc(o.checkOutDate) + '，已逾期 ' + esc(o.daysOverdue) + ' 天）</div>';
++      });
++      r.vaccineDue.forEach(function (v) {
++        html += '<div class="reminder-row" data-reminder="vaccine" data-pet-id="' + esc(v.petId) + '">疫苗到期：' + esc(v.petName) + '（' + esc(v.petId) + '，' + esc(v.nextVaccineDate) + '，还剩 ' + esc(v.daysLeft) + ' 天）</div>';
++      });
++      box.innerHTML = html;
++    }
++  }
+   function renderPets() {
+     var tbody = $('#pet-list');
+     if (!tbody) return;
+@@ -107,26 +164,108 @@
+     tbody.innerHTML = state.orders.map(function (o) {
+       var acts = '';
+       if (o.status === 'reserved') {
++        acts += '<button type="button" data-action="checkin-order" data-id="' + esc(o.id) + '">办理入住</button>';
+         acts += '<button type="button" data-action="cancel-order" data-id="' + esc(o.id) + '">取消</button>';
++      } else if (o.status === 'checked_in') {
++        acts += '<button type="button" data-action="preview-settlement" data-id="' + esc(o.id) + '">结算预览</button>';
++        acts += '<button type="button" class="primary" data-action="settle-order" data-id="' + esc(o.id) + '">离店结算</button>';
+       }
+       return '<tr data-order-id="' + esc(o.id) + '" data-status="' + esc(o.status) + '"><td>' + esc(o.id) + '</td><td>' + esc(o.petName) + '</td><td>' + esc(o.cageCode) + '</td><td>' + esc(o.checkInDate) + '</td><td>' + esc(o.checkOutDate) + '</td><td>' + esc(o.nights) + '</td><td>' + esc(o.dailyRateCents) + '</td>' +
+         '<td><span class="tag ' + esc(o.status) + '">' + esc(STATUS_LABEL[o.status] || o.status) + '</span></td><td class="actions">' + acts + '</td></tr>';
+     }).join('');
+   }
++  function renderSettlePreview() {
++    var box = $('#settle-preview');
++    if (!box) return;
++    var s = state.lastSettlement;
++    if (!s) { box.hidden = true; return; }
++    box.hidden = false;
++    $('#settle-preview-text').textContent = s.receiptText || '';
++    $('#settle-preview-total').textContent = '合计应付：' + yuan(s.settlement.totalCents) + '（发票号 ' + s.settlement.invoiceNo + '）';
++  }
++  function renderCareOptions() {
++    var sel = $('#care-form select[name="orderId"]');
++    if (!sel) return;
++    var cur = sel.value;
++    var active = state.orders.filter(function (o) { return o.status === 'checked_in'; });
++    sel.innerHTML = active.map(function (o) {
++      return '<option value="' + esc(o.id) + '">' + esc(o.id + ' · ' + o.petName + ' · ' + o.cageCode) + '</option>';
++    }).join('');
++    if (cur && active.some(function (o) { return o.id === cur; })) sel.value = cur;
++  }
++  function renderCare() {
++    var tbody = $('#care-list');
++    if (!tbody) return;
++    if (!state.care.length) { tbody.innerHTML = '<tr><td colspan="12" class="muted">暂无照护记录</td></tr>'; return; }
++    tbody.innerHTML = state.care.map(function (r) {
++      var meals = (r.meals.breakfast ? '早' : '·') + (r.meals.lunch ? '午' : '·') + (r.meals.dinner ? '晚' : '·');
++      var med = r.medication && r.medication.given ? ('是 ' + esc(r.medication.name || '') + (r.medication.dose ? ' ' + esc(r.medication.dose) : '')) : '否';
++      return '<tr data-care-id="' + esc(r.id) + '" data-order-id="' + esc(r.orderId) + '" data-date="' + esc(r.date) + '" data-abnormal="' + (r.abnormal ? '1' : '0') + '"><td>' + esc(r.id) + '</td><td>' + esc(r.orderId) + '</td><td>' + esc(r.date) + '</td><td>' + esc(r.caregiver) + '</td><td>' + meals + '</td><td>' + (r.walk ? '是' : '否') + '</td><td>' + (r.cleaning ? '是' : '否') + '</td><td>' + med + '</td><td>' + esc(r.weightKg == null ? '-' : r.weightKg) + '</td><td>' + (r.abnormal ? '<span class="tag abnormal">异常</span>' : '正常') + '</td><td>' + esc(r.note || '') + '</td>' +
++        '<td class="actions"><button type="button" class="danger" data-action="delete-care" data-id="' + esc(r.id) + '">删除</button></td></tr>';
++    }).join('');
++  }
++  function renderBoard() {
++    var grid = $('#board-grid');
++    var sum = $('#board-summary');
++    if (!grid) return;
++    var b = state.board;
++    if (!b) { grid.innerHTML = '<div class="muted">尚未加载看板</div>'; if (sum) sum.innerHTML = ''; return; }
++    if (sum) {
++      sum.innerHTML =
++        '<div class="card" data-board-count="occupied"><div class="k">占用</div><div class="v">' + esc(b.counts.occupied) + '</div></div>' +
++        '<div class="card" data-board-count="cleaning"><div class="k">清洁中</div><div class="v">' + esc(b.counts.cleaning) + '</div></div>' +
++        '<div class="card" data-board-count="free"><div class="k">空闲</div><div class="v">' + esc(b.counts.free) + '</div></div>' +
++        '<div class="card" data-board-count="total"><div class="k">启用笼位</div><div class="v">' + esc(b.counts.total) + '</div></div>' +
++        '<div class="card" data-board-count="rate"><div class="k">占用率(%)</div><div class="v">' + esc(b.occupancyRatePct) + '</div></div>';
++    }
++    if (!b.cages.length) { grid.innerHTML = '<div class="muted">暂无笼位</div>'; return; }
++    grid.innerHTML = b.cages.map(function (c) {
++      var label = c.status === 'occupied' ? '占用' : c.status === 'cleaning' ? '清洁中' : '空闲';
++      var btn = c.cleaning
++        ? '<button type="button" data-action="clear-cleaning" data-cage-id="' + esc(c.cageId) + '">清除清洁</button>'
++        : '<button type="button" data-action="set-cleaning" data-cage-id="' + esc(c.cageId) + '" data-date="' + esc(b.date) + '">标记清洁</button>';
++      return '<div class="board-cell" data-cage-code="' + esc(c.code) + '" data-cage-id="' + esc(c.cageId) + '" data-status="' + esc(c.status) + '">' +
++        '<div class="code">' + esc(c.code) + ' · ' + esc(c.type) + '</div><div class="st">' + label + '</div>' +
++        '<div class="who">' + esc(c.orderId ? (c.orderId + ' / ' + c.petName) : (c.cleaning ? '清洁日 ' + b.date : '—')) + '</div>' + btn + '</div>';
++    }).join('');
++  }
++  function renderReport() {
++    var sum = $('#report-summary');
++    var tbody = $('#report-cages');
++    if (!tbody) return;
++    var r = state.report;
++    if (!r) { if (sum) sum.innerHTML = ''; tbody.innerHTML = '<tr><td colspan="5" class="muted">尚未生成报表</td></tr>'; return; }
++    if (sum) {
++      sum.innerHTML =
++        '<div class="card" data-report="month"><div class="k">月份</div><div class="v">' + esc(r.month) + '</div></div>' +
++        '<div class="card" data-report="settledCount"><div class="k">结算单数</div><div class="v">' + esc(r.settledCount) + '</div></div>' +
++        '<div class="card" data-report="revenueCents"><div class="k">收入合计(分)</div><div class="v">' + esc(r.revenueCents) + '</div></div>' +
++        '<div class="card" data-report="discountCents"><div class="k">折扣合计(分)</div><div class="v">' + esc(r.discountCents) + '</div></div>' +
++        '<div class="card" data-report="extrasCents"><div class="k">附加服务(分)</div><div class="v">' + esc(r.extrasCents) + '</div></div>';
++    }
++    tbody.innerHTML = r.cages.map(function (c) {
++      return '<tr data-report-cage="' + esc(c.code) + '"><td>' + esc(c.code) + '</td><td>' + esc(c.type) + '</td><td>' + esc(c.occupiedNights) + '</td><td>' + esc(c.daysInMonth) + '</td><td>' + esc(c.occupancyRatePct.toFixed(1)) + '</td></tr>';
++    }).join('') || '<tr><td colspan="5" class="muted">暂无启用笼位</td></tr>';
++  }
+ 
++  /* ---------------- 刷新与导航 ---------------- */
+   function refreshAll() {
+     return Promise.all([
+       invoke('dashboard:summary', {}).then(function (res) { if (res && res.ok) state.summary = res.data; }),
+-      loadPets(), loadCages(), loadOrders(),
++      loadPets(), loadCages(), loadOrders(), loadReminders(),
+     ]).then(function () {
+-      renderSummary(); renderPets(); renderCages(); renderOrderFormOptions(); renderOrders();
++      renderSummary(); renderReminders(); renderPets(); renderCages(); renderOrderFormOptions(); renderOrders(); renderCareOptions();
+       return refreshCurrent();
+     });
+   }
+   function refreshCurrent() {
++    if (state.view === 'dashboard') return Promise.resolve();
+     if (state.view === 'pets') return loadPets().then(renderPets);
+     if (state.view === 'cages') return loadCages().then(renderCages);
+-    if (state.view === 'orders') return loadOrders().then(renderOrders);
++    if (state.view === 'orders') return loadOrders().then(function () { renderOrders(); renderCareOptions(); });
++    if (state.view === 'care') return loadOrders().then(function () { renderCareOptions(); return loadCare(); }).then(renderCare);
++    if (state.view === 'board') return loadBoard().then(renderBoard);
++    if (state.view === 'reports') return loadReport().then(renderReport);
+     return Promise.resolve();
+   }
+   function showView(view) {
+@@ -140,6 +279,7 @@
+     return refreshCurrent();
+   }
+ 
++  /* ---------------- 事件 ---------------- */
+   function bind() {
+     var nav = $('#nav');
+     if (nav) nav.addEventListener('click', function (ev) {
+@@ -197,8 +337,7 @@
+       var id = btn.getAttribute('data-id');
+       if (act === 'toggle-cage') {
+         invoke('cages:update', { id: id, patch: { active: btn.getAttribute('data-active') !== '1' } }).then(function (res) {
+-          if (!res || !res.ok) { showErr(res); return; }
+-          return refreshAll();
++          if (!res || !res.ok) { showErr(res); return; } return refreshAll();
+         });
+       } else if (act === 'delete-cage') {
+         invoke('cages:delete', { id: id }).then(function (res) {
+@@ -232,11 +371,95 @@
+           if (!res || !res.ok) { showErr(res); return; }
+           toast('已取消订单 ' + id); return refreshAll();
+         });
++      } else if (act === 'checkin-order') {
++        invoke('orders:checkIn', { id: id }).then(function (res) {
++          if (!res || !res.ok) { showErr(res); return; }
++          toast('已办理入住 ' + id); return refreshAll();
++        });
++      } else if (act === 'preview-settlement') {
++        invoke('orders:previewSettlement', { orderId: id }).then(function (res) {
++          if (!res || !res.ok) { showErr(res); return; }
++          state.lastSettlement = res.data; renderSettlePreview(); toast('已生成结算预览 ' + id);
++        });
++      } else if (act === 'settle-order') {
++        invoke('orders:settle', { orderId: id }).then(function (res) {
++          if (!res || !res.ok) { showErr(res); return; }
++          state.lastSettlement = res.data; renderSettlePreview(); toast('已离店结算 ' + res.data.settlement.invoiceNo);
++          return refreshAll();
++        });
++      }
++    });
++
++    var careForm = $('#care-form');
++    if (careForm) careForm.addEventListener('submit', function (ev) {
++      ev.preventDefault();
++      var f = careForm.elements;
++      var payload = {
++        orderId: f.orderId.value, date: f.date.value, caregiver: f.caregiver.value.trim(),
++        meals: { breakfast: f.breakfast.checked, lunch: f.lunch.checked, dinner: f.dinner.checked },
++        walk: f.walk.checked, cleaning: f.cleaning.checked, abnormal: f.abnormal.checked,
++        medication: { given: f.medGiven.checked, name: f.medName.value.trim(), dose: f.medDose.value.trim() },
++        weightKg: f.weightKg.value === '' ? null : Number(f.weightKg.value),
++        note: f.note.value.trim(),
++      };
++      invoke('care:upsert', payload).then(function (res) {
++        if (!res || !res.ok) { showErr(res); return; }
++        toast((res.data.created ? '已新增照护记录 ' : '已更新照护记录 ') + res.data.record.id);
++        return loadCare().then(renderCare);
++      });
++    });
++    var careDate = $('#care-filter-date');
++    if (careDate) careDate.addEventListener('change', function () { state.careFilter.date = careDate.value; loadCare().then(renderCare); });
++    var careAb = $('#care-filter-abnormal');
++    if (careAb) careAb.addEventListener('change', function () { state.careFilter.abnormal = careAb.checked; loadCare().then(renderCare); });
++    var careList = $('#care-list');
++    if (careList) careList.addEventListener('click', function (ev) {
++      var btn = ev.target.closest ? ev.target.closest('button[data-action]') : null;
++      if (!btn) return;
++      if (btn.getAttribute('data-action') === 'delete-care') {
++        invoke('care:delete', { id: btn.getAttribute('data-id') }).then(function (res) {
++          if (!res || !res.ok) { showErr(res); return; }
++          toast('已删除照护记录'); return loadCare().then(renderCare);
++        });
++      }
++    });
++
++    var boardDate = $('#board-date');
++    if (boardDate) boardDate.addEventListener('change', function () { loadBoard().then(renderBoard); });
++    var viewRoot = $('#view-root');
++    if (viewRoot) viewRoot.addEventListener('click', function (ev) {
++      var btn = ev.target.closest ? ev.target.closest('button[data-action]') : null;
++      if (!btn) return;
++      var act = btn.getAttribute('data-action');
++      if (act === 'load-board') { loadBoard().then(renderBoard); }
++      else if (act === 'set-cleaning') {
++        var date = btn.getAttribute('data-date') || ($('#board-date') && $('#board-date').value) || todayStr();
++        invoke('cages:setCleaning', { cageId: btn.getAttribute('data-cage-id'), date: date }).then(function (res) {
++          if (!res || !res.ok) { showErr(res); return; }
++          return loadCages().then(function () { return loadBoard().then(renderBoard); });
++        });
++      } else if (act === 'clear-cleaning') {
++        invoke('cages:setCleaning', { cageId: btn.getAttribute('data-cage-id'), date: null }).then(function (res) {
++          if (!res || !res.ok) { showErr(res); return; }
++          return loadCages().then(function () { return loadBoard().then(renderBoard); });
++        });
++      } else if (act === 'load-report') { loadReport().then(renderReport); }
++      else if (act === 'export-monthly-csv') {
++        var month = ($('#report-month') && $('#report-month').value) || currentMonth();
++        invoke('reports:monthlyCsv', { month: month }).then(function (res) {
++          if (!res || !res.ok) { showErr(res); return; }
++          var box = $('#report-csv');
++          if (box) { box.hidden = false; box.textContent = res.data.csv; }
++          toast('已导出 ' + month + ' 入住率 CSV');
++        });
+       }
+     });
+   }
+ 
+   function init() {
++    var bd = $('#board-date'); if (bd && !bd.value) bd.value = todayStr();
++    var rm = $('#report-month'); if (rm && !rm.value) rm.value = currentMonth();
++    var cd = $('#care-form input[name="date"]'); if (cd && !cd.value) cd.value = todayStr();
+     bind();
+     refreshAll();
+   }
+diff --git a/renderer/index.html b/renderer/index.html
+index 6e70d76..35d4b27 100644
+--- a/renderer/index.html
++++ b/renderer/index.html
+@@ -15,13 +15,18 @@
+       <button type="button" class="nav-btn" data-view="pets">宠物档案</button>
+       <button type="button" class="nav-btn" data-view="cages">笼位管理</button>
+       <button type="button" class="nav-btn" data-view="orders">寄养订单</button>
++      <button type="button" class="nav-btn" data-view="care">每日照护</button>
++      <button type="button" class="nav-btn" data-view="board">占用看板</button>
++      <button type="button" class="nav-btn" data-view="reports">月报表</button>
+     </nav>
++    <div id="reminder-badges" class="badges" aria-live="polite"></div>
+   </header>
+ 
+   <main id="view-root">
+     <section id="view-dashboard" class="view active" data-view="dashboard">
+       <h2>总览</h2>
+       <div id="summary-cards" class="cards"></div>
++      <div id="dashboard-reminders" class="panel"></div>
+     </section>
+ 
+     <section id="view-pets" class="view" data-view="pets" hidden>
+@@ -95,6 +100,65 @@
+         <thead><tr><th>订单号</th><th>宠物</th><th>笼位</th><th>入住</th><th>离店</th><th>晚数</th><th>日租(分)</th><th>状态</th><th>操作</th></tr></thead>
+         <tbody id="order-list"></tbody>
+       </table>
++      <div id="settle-preview" class="panel" hidden>
++        <h3>离店结算预览</h3>
++        <pre id="settle-preview-text"></pre>
++        <div id="settle-preview-total" class="total"></div>
++      </div>
++    </section>
++
++    <section id="view-care" class="view" data-view="care" hidden>
++      <h2>每日照护</h2>
++      <form id="care-form" class="form-grid" autocomplete="off">
++        <label>订单 <select name="orderId" required></select></label>
++        <label>日期 <input name="date" type="date" required /></label>
++        <label>照护人 <input name="caregiver" required maxlength="40" /></label>
++        <label class="check"><input type="checkbox" name="breakfast" /> 早餐</label>
++        <label class="check"><input type="checkbox" name="lunch" /> 午餐</label>
++        <label class="check"><input type="checkbox" name="dinner" /> 晚餐</label>
++        <label class="check"><input type="checkbox" name="walk" /> 遛弯</label>
++        <label class="check"><input type="checkbox" name="cleaning" /> 清洁</label>
++        <label class="check"><input type="checkbox" name="abnormal" /> 异常</label>
++        <label class="check"><input type="checkbox" name="medGiven" /> 已用药</label>
++        <label>药品 <input name="medName" maxlength="60" /></label>
++        <label>剂量 <input name="medDose" maxlength="60" /></label>
++        <label>体重(kg) <input name="weightKg" type="number" step="0.1" min="0.1" max="100" /></label>
++        <label>备注 <input name="note" maxlength="500" /></label>
++        <button type="submit" class="primary">保存照护记录</button>
++      </form>
++      <div class="toolbar">
++        <label>筛选日期 <input id="care-filter-date" type="date" /></label>
++        <label class="check"><input id="care-filter-abnormal" type="checkbox" /> 仅异常</label>
++      </div>
++      <table class="table">
++        <thead><tr><th>记录号</th><th>订单</th><th>日期</th><th>照护人</th><th>餐食(早/午/晚)</th><th>遛弯</th><th>清洁</th><th>用药</th><th>体重</th><th>异常</th><th>备注</th><th>操作</th></tr></thead>
++        <tbody id="care-list"></tbody>
++      </table>
++    </section>
++
++    <section id="view-board" class="view" data-view="board" hidden>
++      <h2>笼位占用看板</h2>
++      <div class="toolbar">
++        <label>日期 <input id="board-date" type="date" /></label>
++        <button type="button" data-action="load-board" class="primary">刷新看板</button>
++      </div>
++      <div id="board-summary" class="cards"></div>
++      <div id="board-grid" class="board-grid"></div>
++    </section>
++
++    <section id="view-reports" class="view" data-view="reports" hidden>
++      <h2>月统计报表</h2>
++      <div class="toolbar">
++        <label>月份 <input id="report-month" type="month" /></label>
++        <button type="button" data-action="load-report" class="primary">生成报表</button>
++        <button type="button" data-action="export-monthly-csv">导出笼位入住率 CSV</button>
++      </div>
++      <div id="report-summary" class="cards"></div>
++      <table class="table">
++        <thead><tr><th>笼位号</th><th>类型</th><th>占用晚数</th><th>当月天数</th><th>入住率(%)</th></tr></thead>
++        <tbody id="report-cages"></tbody>
++      </table>
++      <pre id="report-csv" class="csv-box" hidden></pre>
+     </section>
+   </main>
+ 

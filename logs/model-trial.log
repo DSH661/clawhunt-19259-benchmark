@@ -1,0 +1,4 @@
+# independent model trial (19259) graded by official verifier on trial/model-trial/workspace-final
+# session ses_d3365ec54ffejxBUiadraCzqn2 | model opencode-go/deepseek-v4.1-flash#max
+groups: B=30/30 | C=10/10 | R=21/21 | S=3/3
+TOTAL: 64/64 passed, 0 failed -> ..\rework_v2\model-trial-report.json

@@ -2,6 +2,8 @@
 
 ClawHunt 订单 **#19259** 的交付题包：题号 **#10246**（`[客户代发] B5 功能开发·Electron 桌面端·中等·#10246`）。一单交一题：在既有 Electron 31 + Node 22 桌面应用「宠物寄养店台账」上，按三轮评审反馈开发「寄养订单与每日照护」模块（每日照护打卡/占用看板 → 离店结算与锁单/小票与 CSV → 提醒/预约 CSV 导入/月统计报表），保持既有 20 项行为测试零回归。
 
+> **V2 修订（rework）**：在授权隔离沙箱中完成一次**真实独立模型试做**（新会话 `ses_d3365ec54ffejxBUiadraCzqn2`，`opencode-go/deepseek-v4.1-flash#max`，48 消息 / 71 次工具调用，tokens 实测 input 245,173 / output 53,333）；模型离场后官方判分器判分 **64/64 PASS**（9.8 s）。完整原始过程/反作弊扫描见 `trial/model-trial/`、`audit/ANTI_CHEAT.md`、`records/`。
+
 ## 1. 包结构与四部分
 
 ```
@@ -84,3 +86,10 @@ python tools\check_package.py --no-write     # → 4/4 parts present + manifest:
 - S01 真实 Electron 冒烟需要桌面会话/窗口截图能力（Windows 本机实测 1.1–1.2s 完成，exit 0）；无显示设备的纯 Linux 容器里需 xvfb 等虚拟显示（未在本包实测，不在承诺范围）。
 - `verifier/report.json` 的 `target` 字段为打包时路径；在不同目录复跑时仅 `target` 字段会变（判分逻辑与检查结果一致）。
 - 包内所有人物/宠物/电话/金额均为虚构合成，不对应任何真实数据。
+
+
+## V2 修订（rework）— 真实独立模型试做
+
+- `trial/model-trial/`：独立模型试做完整证据（README、prompt.txt、transcript.json sha256 `e9ecaae6895085efb46a4742877eb1ebdc21e4da65741a3f0f7757ae53f5a482`、process.md、session-meta.json、changed-files.json、diff.patch、workspace-final.sha256、verifier-report.json、safety-scan.json、scan_transcript.py）。
+- 结果：**64/64 PASS**（官方 verifier/run_verifier.py（node harness + npm test + 真实 Electron 冒烟，64 项：B30/C10/R21/S3），? s）；失败记录：无失败（64/64 PASS）。
+- 反作弊：`audit/ANTI_CHEAT.md`（沙箱外路径 0 / 禁用路径 0 / 联网 0 / 非允许依赖 0，frozen_ok=True）；`records/` 记录 token 实测与时间戳；`logs/model-trial.log` 为原始判分输出。

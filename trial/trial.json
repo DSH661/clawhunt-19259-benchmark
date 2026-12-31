@@ -1,0 +1,122 @@
+{
+ "task_id": "19259",
+ "policy_version": "model-trial-v2",
+ "generated_at": "2026-12-31T15:20:00Z",
+ "note": "V2: primary evidence is a REAL independent model trial (new OpenCode session in an isolated sandbox, model opencode-go/deepseek-v4.1-flash#max) graded by the official verifier; failures are preserved as measured.",
+ "model_trial": {
+  "label": "independent-model-trial-run1",
+  "session_id": "ses_d3365ec54ffejxBUiadraCzqn2",
+  "title": "Independent model trial #19259 run1",
+  "runner": "OpenCode 2.7.0",
+  "agent": "build",
+  "model": {
+   "id": "deepseek-v4.1-flash",
+   "providerID": "opencode-go",
+   "variant": "max"
+  },
+  "directory": "trials/19259/model-trial-1",
+  "started_utc": "2026-12-31T14:56:19.374Z",
+  "ended_utc": "2026-12-31T15:07:33.072Z",
+  "elapsed_seconds": 673.7,
+  "idle_outcome": "succeeded",
+  "messages": {
+   "total": 48,
+   "parts": 114
+  },
+  "tool_calls": {
+   "total": 71,
+   "by_tool": {
+    "read": 7,
+    "ctx_execute": 24,
+    "shell": 19,
+    "write": 10,
+    "edit": 11
+   }
+  },
+  "tokens": {
+   "source": "OpenCode session SQLite DB (~/.local/share/opencode/opencode.db), read-only export",
+   "session_row": {
+    "input": 245173,
+    "output": 53333,
+    "reasoning": 57694,
+    "cache_read": 4167424,
+    "cache_write": 0
+   },
+   "assistant_sum": {
+    "input": 245173,
+    "output": 53333,
+    "reasoning": 57694,
+    "cache_read": 4167424,
+    "cache_write": 0
+   },
+   "cost": 0.0
+  },
+  "changes": {
+   "files_changed": 10,
+   "added": 6,
+   "modified": 4,
+   "final_workspace_files": 28,
+   "diff_patch_bytes": 97580,
+   "added_files": [
+    "main/domain/board.js",
+    "main/domain/care.js",
+    "main/domain/import-csv.js",
+    "main/domain/reports.js",
+    "main/domain/settlement.js",
+    "tests/features/new-module.test.js"
+   ],
+   "modified_files": [
+    "main/domain/orders.js",
+    "main/ipc/register.js",
+    "renderer/app.js",
+    "renderer/index.html"
+   ]
+  },
+  "grading": {
+   "verifier": "官方 verifier/run_verifier.py（node harness + npm test + 真实 Electron 冒烟，64 项：B30/C10/R21/S3）",
+   "overall": "PASS",
+   "passed": 64,
+   "failed": 0,
+   "total": 64,
+   "failed_ids": [],
+   "elapsed_seconds": 9.8,
+   "report": "trial/model-trial/verifier-report.json",
+   "log": "logs/model-trial.log"
+  },
+  "anti_cheat_scan": {
+   "file": "trial/model-trial/safety-scan.json",
+   "outside_path_access": 0,
+   "forbidden_hits": 0,
+   "network_hits": 0,
+   "non_allowed_imports": 0,
+   "frozen_ok": true
+  },
+  "transcript": {
+   "file": "trial/model-trial/transcript.json",
+   "bytes": 682528,
+   "sha256": "e9ecaae6895085efb46a4742877eb1ebdc21e4da65741a3f0f7757ae53f5a482"
+  },
+  "artifacts": [
+   "trial/model-trial/README.md",
+   "trial/model-trial/prompt.txt",
+   "trial/model-trial/process.md",
+   "trial/model-trial/session-meta.json",
+   "trial/model-trial/transcript.json",
+   "trial/model-trial/transcript-manifest.json",
+   "trial/model-trial/changed-files.json",
+   "trial/model-trial/diff.patch",
+   "trial/model-trial/workspace-final.sha256",
+   "trial/model-trial/verifier-report.json",
+   "trial/model-trial/safety-scan.json",
+   "trial/model-trial/scan_transcript.py",
+   "logs/model-trial.log",
+   "verifier/model-trial-report.json"
+  ]
+ },
+ "failure_records": {
+  "model_trial_result": "PASS",
+  "failed_ids": [],
+  "note": "无失败（64/64 PASS）",
+  "baseline": "task/initial（初始 Electron 工程，空提交基线 23/64）（空提交基线 FAIL，原 verifier/starter-report.json 或 initial-report.json 保留）"
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "baseline": "task/initial (Electron pet boarding app, git commit ca9a232)",
+ "added": [
+  "main/domain/board.js",
+  "main/domain/care.js",
+  "main/domain/import-csv.js",
+  "main/domain/reports.js",
+  "main/domain/settlement.js",
+  "tests/features/new-module.test.js"
+ ],
+ "modified": [
+  "main/domain/orders.js",
+  "main/ipc/register.js",
+  "renderer/app.js",
+  "renderer/index.html"
+ ],
+ "removed": [],
+ "counts": {
+  "added": 6,
+  "modified": 4,
+  "removed": 0,
+  "total_files_final": 28
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "schema": "model-trial-transcript-v1",
+ "transcript_sha256_full": "e9ecaae6895085efb46a4742877eb1ebdc21e4da65741a3f0f7757ae53f5a482",
+ "transcript_bytes_full": 682528,
+ "chunks": [
+  {
+   "file": "transcript.json",
+   "bytes": 682528,
+   "sha256": "e9ecaae6895085efb46a4742877eb1ebdc21e4da65741a3f0f7757ae53f5a482"
+  }
+ ]
+}

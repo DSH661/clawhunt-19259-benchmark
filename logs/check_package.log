@@ -1,6 +1,6 @@
-$ python tools/check_package.py --no-write
 [1/4 task] 9/9 checks OK
 [2/4 solution] 11/11 checks OK
 [3/4 verification] 8/8 checks OK
 [4/4 provenance] 20/20 checks OK
 4/4 parts present
+manifest: not present (run tools/make_manifest.py)

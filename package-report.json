@@ -266,12 +266,7 @@
  "summary": {
   "checks_passed": 48,
   "checks_total": 48,
-  "manifest": {
-   "extra": 0,
-   "files": 149,
-   "mismatched": 0,
-   "missing": 0
-  },
+  "manifest": null,
   "parts_present": 4,
   "parts_total": 4
  }

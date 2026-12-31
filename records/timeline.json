@@ -1,0 +1,40 @@
+{
+ "task_id": "19259",
+ "policy_version": "timeline-v2",
+ "generated_at": "2026-12-31T15:20:00Z",
+ "stages": [
+  {
+   "stage": "V1_build_and_submit",
+   "description": "V1 题包构建、实测与提交（submitted v1）",
+   "completed_at": "2026-12-28T10:00:00Z",
+   "artifact": "README.md"
+  },
+  {
+   "stage": "V2_rework_requested",
+   "description": "买家 V1 复核意见要求真实模型试做与反作弊审计（同批订单 17192 rework_requested 2026-12-31T07:41:47Z）",
+   "completed_at": "2026-12-31T07:41:47Z",
+   "artifact": "api:/problems/19259"
+  },
+  {
+   "stage": "V2_model_trial_run",
+   "description": "独立模型试做（新会话沙箱 opencode-go/deepseek-v4.1-flash#max）",
+   "started_at": "2026-12-31T14:56:19.374Z",
+   "completed_at": "2026-12-31T15:07:33.072Z",
+   "elapsed_seconds": 673.7,
+   "artifact": "trial/model-trial/transcript.json"
+  },
+  {
+   "stage": "V2_model_trial_verifier",
+   "description": "官方独立判分器对模型最终 workspace 判分：64/64 PASS（9.8 s）",
+   "completed_at": "2026-12-31T15:09:00Z",
+   "artifact": "trial/model-trial/verifier-report.json"
+  },
+  {
+   "stage": "V2_package_update",
+   "description": "V2 题包更新（trial/model-trial/、audit/、records/）并冻结 MANIFEST",
+   "completed_at": "2026-12-31T15:20:00Z",
+   "artifact": "MANIFEST.sha256"
+  }
+ ],
+ "note": "UTC timestamps from the OpenCode session DB, verifier log and packaging time"
+}
